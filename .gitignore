@@ -1,0 +1,34 @@
+# Secrets, tokens & personal config
+config.json
+tv_token.txt
+.env
+*.keystore
+*.jks
+
+# Local databases & logs
+rag_index.db
+rag_index.db-shm
+rag_index.db-wal
+*.log
+
+# Large AI model weights & personal voice clips
+models/*.onnx
+models/*.pt
+voices/*.onnx
+voices/*.onnx.json
+voices/*.wav
+voices/*.mp3
+voices/sherpa-onnx-*/
+
+# Compiled Android binaries & build artifacts
+*.apk
+*.apk.idsig
+android-app/build/
+
+# Python caches
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+Thumbs.db

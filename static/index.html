@@ -1,0 +1,2676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>FRIDAY // MK-V OS</title>
+<style>
+  @font-face { font-family: "JBM"; src: url(/fonts/JetBrainsMono-Regular.woff2) format("woff2"); font-weight: 400; }
+  @font-face { font-family: "JBM"; src: url(/fonts/JetBrainsMono-ExtraBold.woff2) format("woff2"); font-weight: 800; }
+  @font-face { font-family: "ORB"; src: url(/fonts/Orbitron.ttf) format("truetype"); font-weight: 400 900; }
+
+  :root {
+    --c: #00e5ff;
+    --c2: #0088ff;
+    --gold: #ffb300;
+    --red: #ff2e55;
+    --green: #00ffa3;
+    --line: rgba(0, 229, 255, 0.18);
+    --line-soft: #0d2235;
+    --dim: #587b9c;
+    --txt: #e8f6ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; background: #000000; color: var(--txt);
+    font-family: "JBM", monospace; overflow: hidden; user-select: none;
+  }
+  input, textarea, .msg, .mbody, .vis-out { user-select: text; }
+
+  /* Subtle holographic scanline + vignette overlay (pure-black safe for Super AMOLED) */
+  #crt {
+    pointer-events: none; position: fixed; inset: 0; z-index: 40;
+    background:
+      repeating-linear-gradient(to bottom, rgba(0, 229, 255, 0.018) 0px, rgba(0, 229, 255, 0.018) 1px, transparent 1px, transparent 4px),
+      radial-gradient(circle at 50% 50%, transparent 62%, rgba(0, 0, 0, 0.55) 100%);
+  }
+
+  /* Subtle tactical blueprint grid behind upper reactor only (fades to pure #000000) */
+  #app {
+    width: 100%; height: 100%; display: flex; flex-direction: column;
+    transition: transform 1.4s ease-in-out;
+    background:
+      radial-gradient(circle at 50% 19%, rgba(0, 229, 255, 0.12), rgba(0, 110, 255, 0.03) 36%, transparent 60%),
+      linear-gradient(rgba(0, 229, 255, 0.028) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 229, 255, 0.028) 1px, transparent 1px),
+      #000000;
+    background-size: 100% 100%, 28px 28px, 28px 28px, 100% 100%;
+  }
+
+  /* === TOP STARK TACTICAL HUD BAR === */
+  .hdr {
+    position: relative;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 8px 10px 8px;
+    background: linear-gradient(180deg, rgba(3, 12, 22, 0.96), rgba(0, 0, 0, 0.96));
+    border-bottom: 1px solid rgba(0, 229, 255, 0.24);
+    flex-shrink: 0;
+  }
+  .hdr::after {
+    content: ""; position: absolute; left: 14%; right: 14%; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--c), var(--gold), var(--c), transparent);
+    opacity: 0.75;
+  }
+  .brand { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .dot-wrap {
+    position: relative; width: 12px; height: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .dot-wrap::before {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    border: 1px solid rgba(0, 255, 163, 0.45); animation: spinSlow 6s linear infinite;
+    border-top-color: transparent;
+  }
+  .dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 8px var(--green); animation: pulseDot 2s infinite;
+  }
+  .dot.off { background: var(--red); box-shadow: 0 0 9px var(--red); animation: none; }
+  @keyframes pulseDot { 50% { opacity: 0.35; } }
+  @keyframes spinSlow { to { transform: rotate(360deg); } }
+
+  .brand-txt { display: flex; flex-direction: column; line-height: 1; }
+  .mark {
+    font-family: "ORB"; font-weight: 900; font-size: 12px; letter-spacing: 2.4px;
+    color: #ffffff; text-shadow: 0 0 10px rgba(0, 229, 255, 0.45); white-space: nowrap;
+  }
+  .mark span { color: var(--c); font-weight: 700; font-size: 9.5px; margin-left: 3px; letter-spacing: 1.5px; }
+  .mark-sub { font-size: 7px; letter-spacing: 1.6px; color: var(--dim); margin-top: 2px; font-family: "ORB"; }
+
+  .pills { display: flex; align-items: center; gap: 3.5px; flex-shrink: 0; }
+  .pill {
+    font-size: 7.6px; font-weight: 800; padding: 3px 5px;
+    background: rgba(3, 12, 21, 0.92);
+    border: 1px solid rgba(0, 229, 255, 0.25);
+    color: #98c7ea; white-space: nowrap;
+    clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
+  }
+  .pill.cpu { border-color: rgba(0, 229, 255, 0.45); color: var(--c); background: rgba(2, 16, 26, 0.9); }
+  .pill.cpu.warm { border-color: rgba(255, 179, 0, 0.5); color: var(--gold); background: rgba(24, 15, 2, 0.85); }
+  .pill.cpu.hot { border-color: rgba(255, 46, 85, 0.65); color: var(--red); background: rgba(28, 4, 10, 0.88); }
+  .pill.gpu { border-color: rgba(255, 179, 0, 0.45); color: var(--gold); background: rgba(24, 15, 2, 0.85); }
+  .pill.bat { border-color: rgba(0, 255, 163, 0.45); color: var(--green); background: rgba(2, 20, 14, 0.85); }
+  .pill.bat.mid { border-color: rgba(255, 179, 0, 0.5); color: var(--gold); background: rgba(24, 15, 2, 0.85); }
+  .pill.bat.low { border-color: rgba(255, 46, 85, 0.6); color: var(--red); background: rgba(28, 4, 10, 0.85); }
+
+  /* === SWIPE PAGER (4 SECTORS) === */
+  .pager-wrap { flex: 1; min-height: 0; overflow: hidden; position: relative; }
+  .pager-track {
+    display: flex; width: 400%; height: 100%;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  .pager-track.dragging { transition: none; }
+  .view { width: 25%; height: 100%; display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0; }
+
+  /* === TACTICAL CHAMFERED HUD CARDS === */
+  .card {
+    position: relative;
+    background: linear-gradient(165deg, rgba(5, 16, 28, 0.92) 0%, rgba(1, 4, 8, 0.98) 65%, #000000 100%);
+    border: 1px solid rgba(0, 229, 255, 0.2);
+    border-radius: 4px;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+    padding: 11px;
+    display: flex; flex-direction: column; gap: 8px;
+    box-shadow: inset 0 0 22px rgba(0, 229, 255, 0.04);
+  }
+  .card::before {
+    content: ""; position: absolute; top: 0; left: 0; width: 26px; height: 2px;
+    background: var(--c); box-shadow: 0 0 8px var(--c); pointer-events: none;
+  }
+  .card::after {
+    content: ""; position: absolute; bottom: 0; right: 0; width: 26px; height: 2px;
+    background: var(--gold); opacity: 0.75; pointer-events: none;
+  }
+  .chdr {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: "ORB"; font-size: 8.5px; font-weight: 800; letter-spacing: 2px; color: var(--c);
+    padding-bottom: 5px; border-bottom: 1px solid rgba(0, 229, 255, 0.12);
+  }
+  .chdr-tag { font-size: 7.5px; color: var(--gold); letter-spacing: 1.4px; opacity: 0.9; }
+
+  /* === SECTOR 01: CORE (ARC REACTOR + COMMS) === */
+  .orb-stage {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 6px 8px 3px; flex-shrink: 0;
+  }
+  .hud-wing-top {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    padding: 0 6px; margin-bottom: -4px; pointer-events: none;
+    font-family: "ORB"; font-size: 7px; letter-spacing: 1.6px; color: #3d688a;
+  }
+  .hud-wing-top b { color: var(--c); font-weight: 800; }
+
+  .orb-row { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; }
+
+  /* Tactical Flanking Pods (LOOK & VAULT) */
+  .side-act {
+    position: relative;
+    width: 54px; height: 58px;
+    background: linear-gradient(180deg, rgba(5, 20, 34, 0.95), rgba(2, 7, 13, 0.98));
+    border: 1px solid rgba(0, 229, 255, 0.32);
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    color: var(--c);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-family: "ORB"; font-size: 6.8px; font-weight: 800; letter-spacing: 1.2px;
+    cursor: pointer; transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+    box-shadow: 0 0 14px rgba(0, 229, 255, 0.08);
+  }
+  .side-act .pod-sub { font-family: "JBM"; font-size: 6.5px; color: var(--dim); letter-spacing: 0.4px; }
+  .side-act svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.9; filter: drop-shadow(0 0 4px rgba(0, 229, 255, 0.5)); }
+  .side-act:active { transform: scale(0.92); border-color: var(--gold); color: var(--gold); box-shadow: 0 0 16px rgba(255, 179, 0, 0.35); }
+
+  /* Mark-85 Holographic Arc Reactor */
+  .orb-wrap {
+    position: relative; width: 168px; height: 168px;
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  #orbCanvas { position: absolute; inset: 0; width: 168px; height: 168px; pointer-events: none; }
+  .core-halo {
+    position: absolute; width: 74px; height: 74px; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(from 0deg, transparent 0deg, rgba(0, 229, 255, 0.65) 60deg, transparent 130deg, rgba(255, 179, 0, 0.45) 230deg, transparent 310deg);
+    animation: spinSlow 4.5s linear infinite;
+    filter: blur(1px);
+  }
+  .core {
+    position: relative; z-index: 2; width: 60px; height: 60px; border-radius: 50%;
+    background:
+      radial-gradient(circle at 36% 32%, #ffffff 0%, #99f6ff 22%, #00d9ff 52%, #002840 88%, #00101a 100%);
+    border: 1.5px solid rgba(210, 252, 255, 0.85);
+    box-shadow:
+      0 0 26px rgba(0, 229, 255, 0.75),
+      0 0 54px rgba(0, 136, 255, 0.3),
+      inset 0 0 14px rgba(255, 255, 255, 0.8);
+    display: flex; align-items: center; justify-content: center;
+    transition: transform 0.18s ease, background 0.25s, box-shadow 0.25s, border-color 0.25s;
+  }
+  .orb-wrap:active .core { transform: scale(0.92); }
+  .core svg { width: 23px; height: 23px; stroke: #001826; fill: none; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
+
+  .orb-wrap.listening .core-halo {
+    background: conic-gradient(from 0deg, transparent, rgba(255, 46, 85, 0.85), transparent, rgba(255, 179, 0, 0.65), transparent);
+    animation-duration: 1.8s;
+  }
+  .orb-wrap.listening .core {
+    background: radial-gradient(circle at 36% 32%, #ffffff 0%, #ffb8c6 24%, #ff2e55 55%, #4a0010 100%);
+    border-color: #ffd6de;
+    box-shadow: 0 0 36px rgba(255, 46, 85, 0.95), 0 0 65px rgba(255, 46, 85, 0.4), inset 0 0 14px #fff;
+  }
+  .orb-wrap.thinking .core-halo {
+    background: conic-gradient(from 0deg, transparent, rgba(255, 179, 0, 0.9), transparent, rgba(0, 229, 255, 0.65), transparent);
+    animation-duration: 1.2s;
+  }
+  .orb-wrap.thinking .core {
+    background: radial-gradient(circle at 36% 32%, #ffffff 0%, #ffe9a6 25%, #ffb300 55%, #472400 100%);
+    border-color: #fff0c2;
+    box-shadow: 0 0 34px rgba(255, 179, 0, 0.9), 0 0 60px rgba(255, 179, 0, 0.35), inset 0 0 14px #fff;
+  }
+  .orb-wrap.speaking .core-halo {
+    background: conic-gradient(from 0deg, transparent, rgba(0, 255, 163, 0.9), transparent, rgba(0, 229, 255, 0.7), transparent);
+    animation-duration: 2.2s;
+  }
+  .orb-wrap.speaking .core {
+    background: radial-gradient(circle at 36% 32%, #ffffff 0%, #b8ffe3 25%, #00ffa3 55%, #003d25 100%);
+    border-color: #d4ffee;
+    box-shadow: 0 0 36px rgba(0, 255, 163, 0.9), 0 0 64px rgba(0, 255, 163, 0.35), inset 0 0 14px #fff;
+  }
+  .orb-wrap.sleeping .core-halo {
+    opacity: 0.22; animation-duration: 12s;
+  }
+  .orb-wrap.sleeping .core {
+    background: radial-gradient(circle at 36% 32%, #6889a8 0%, #1d3b58 40%, #071320 88%, #02060b 100%);
+    border-color: rgba(104, 137, 168, 0.45);
+    box-shadow: 0 0 12px rgba(0, 120, 200, 0.2);
+  }
+
+  .orb-state {
+    margin-top: 2px; font-family: "ORB"; font-size: 9.5px; font-weight: 900;
+    letter-spacing: 3.2px; color: var(--c); text-shadow: 0 0 10px rgba(0, 229, 255, 0.55);
+  }
+  .orb-sub { font-size: 8.5px; color: var(--dim); margin-top: 2px; letter-spacing: 0.4px; }
+
+  .core-ctrl-bar {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    margin-top: 6px; width: 100%; padding: 0 8px;
+  }
+  .cctrl-btn {
+    font-family: "ORB"; font-size: 7.5px; font-weight: 800; letter-spacing: 1.2px;
+    padding: 5px 11px; cursor: pointer;
+    background: rgba(4, 15, 26, 0.95); border: 1px solid rgba(0, 229, 255, 0.35); color: var(--c);
+    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  }
+  .cctrl-btn.asleep {
+    border-color: var(--green); color: var(--green);
+    background: linear-gradient(180deg, rgba(0, 255, 163, 0.18), rgba(2, 22, 15, 0.95));
+    box-shadow: 0 0 12px rgba(0, 255, 163, 0.22);
+  }
+  .cctrl-btn.intr {
+    display: none; border-color: var(--red); color: #ffd4dd;
+    background: linear-gradient(180deg, rgba(255, 46, 85, 0.32), rgba(36, 4, 12, 0.96));
+    box-shadow: 0 0 14px rgba(255, 46, 85, 0.38);
+  }
+  .cctrl-btn.stop {
+    display: none; border-color: var(--gold); color: var(--gold);
+    background: rgba(26, 16, 2, 0.95);
+  }
+  .cctrl-btn.show { display: inline-flex; align-items: center; gap: 4px; }
+  .cctrl-btn:active { transform: scale(0.94); }
+
+  /* === QUICK COMMAND CHIPS === */
+  .chips { display: flex; gap: 6px; padding: 4px 10px 4px; overflow-x: auto; flex-shrink: 0; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    background: rgba(3, 12, 22, 0.92);
+    border: 1px solid rgba(0, 229, 255, 0.24);
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+    color: #9ad4f7; font-size: 9.5px; font-weight: 700; padding: 5px 10px;
+    white-space: nowrap; cursor: pointer; letter-spacing: 0.3px;
+  }
+  .chip::before { content: "› "; color: var(--c); font-weight: 800; }
+  .chip:active { border-color: var(--c); color: #fff; background: rgba(0, 229, 255, 0.16); }
+
+  /* === HOLOGRAPHIC COMMS FEED === */
+  .feed {
+    flex: 1; min-height: 0; overflow-y: auto; padding: 4px 10px 8px;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .feed::-webkit-scrollbar { width: 3px; }
+  .feed::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.25); }
+  .msg {
+    position: relative; max-width: 92%; padding: 8px 11px;
+    font-size: 11.5px; line-height: 1.46; word-wrap: break-word;
+  }
+  .msg.ai {
+    align-self: flex-start;
+    background: linear-gradient(90deg, rgba(0, 229, 255, 0.07) 0%, rgba(2, 8, 15, 0.95) 35%, rgba(1, 4, 8, 0.98) 100%);
+    border: 1px solid rgba(0, 229, 255, 0.2);
+    border-left: 2.5px solid var(--c);
+    clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+    color: #eaf7ff;
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: linear-gradient(270deg, rgba(255, 179, 0, 0.1) 0%, rgba(6, 20, 32, 0.95) 50%, rgba(3, 11, 20, 0.98) 100%);
+    border: 1px solid rgba(255, 179, 0, 0.32);
+    border-right: 2.5px solid var(--gold);
+    clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%, 0 9px);
+    color: #fff8e8;
+  }
+  .who {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-family: "ORB"; font-size: 7.5px; font-weight: 800; letter-spacing: 2px;
+    color: var(--c); margin-bottom: 3px;
+  }
+  .who i { font-style: normal; font-family: "JBM"; font-size: 7.5px; color: var(--dim); letter-spacing: 0.5px; }
+  .msg.user .who { color: var(--gold); flex-direction: row-reverse; }
+
+  .tools-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
+  .tchip {
+    font-size: 8.5px; padding: 2px 6px; border-radius: 2px;
+    background: rgba(0, 229, 255, 0.1); border: 1px solid rgba(0, 229, 255, 0.38); color: #8af1ff;
+  }
+  .tchip.tg { background: rgba(0, 255, 163, 0.1); border-color: rgba(0, 255, 163, 0.48); color: var(--green); }
+  .tchip.err { background: rgba(255, 46, 85, 0.12); border-color: rgba(255, 46, 85, 0.5); color: var(--red); }
+
+  /* === COMMAND COMPOSER DOCK === */
+  .composer {
+    display: flex; gap: 6px; padding: 6px 9px;
+    border-top: 1px solid rgba(0, 229, 255, 0.18);
+    background: #000000; flex-shrink: 0;
+  }
+  .composer input {
+    flex: 1; background: rgba(4, 14, 24, 0.95);
+    border: 1px solid rgba(0, 229, 255, 0.25); color: #fff;
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    padding: 8px 12px; font-family: "JBM", monospace; font-size: 11.5px; outline: none;
+  }
+  .composer input:focus { border-color: var(--c); box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.15); }
+  .send-btn {
+    font-family: "ORB";
+    background: linear-gradient(180deg, rgba(0, 229, 255, 0.22), rgba(0, 85, 140, 0.32));
+    border: 1px solid var(--c); color: var(--c);
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+    padding: 0 14px; font-weight: 900; font-size: 9.5px; letter-spacing: 1.6px; cursor: pointer;
+    text-shadow: 0 0 8px rgba(0, 229, 255, 0.6);
+  }
+  .send-btn:active { background: rgba(0, 229, 255, 0.38); transform: scale(0.95); }
+
+  /* === SECTOR 02: VISION (OPTICAL TARGETING HUD) === */
+  .vis-wrap { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .vis-box {
+    position: relative; width: 100%; min-height: 184px; max-height: 240px;
+    border: 1px solid rgba(0, 229, 255, 0.28);
+    background:
+      radial-gradient(circle at 50% 50%, rgba(0, 229, 255, 0.05), #010509 72%);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  /* Targeting corner brackets inside viewfinder */
+  .ret-c { position: absolute; width: 16px; height: 16px; border-color: var(--c); border-style: solid; pointer-events: none; z-index: 3; }
+  .ret-c.tl { top: 7px; left: 7px; border-width: 2px 0 0 2px; }
+  .ret-c.tr { top: 7px; right: 7px; border-width: 2px 2px 0 0; }
+  .ret-c.bl { bottom: 7px; left: 7px; border-width: 0 0 2px 2px; }
+  .ret-c.br { bottom: 7px; right: 7px; border-width: 0 2px 2px 0; }
+  .ret-hud {
+    position: absolute; top: 9px; left: 28px; z-index: 3; pointer-events: none;
+    font-family: "ORB"; font-size: 7px; letter-spacing: 1.6px; color: var(--c); opacity: 0.85;
+  }
+  .vis-scan {
+    display: none; position: absolute; left: 0; right: 0; height: 3px; z-index: 4; pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--c), #fff, var(--c), transparent);
+    box-shadow: 0 0 14px var(--c);
+    animation: scanSweep 1.6s ease-in-out infinite alternate;
+  }
+  .vis-box.scanning .vis-scan { display: block; }
+  @keyframes scanSweep { 0% { top: 6%; } 100% { top: 92%; } }
+
+  .vis-box img { width: 100%; height: 100%; object-fit: contain; display: none; position: relative; z-index: 2; }
+  .vis-empty { text-align: center; color: var(--dim); font-size: 10.5px; padding: 24px 20px; line-height: 1.5; }
+  .vis-empty svg { width: 32px; height: 32px; stroke: var(--c); fill: none; stroke-width: 1.5; margin-bottom: 6px; opacity: 0.8; }
+
+  .vis-in {
+    width: 100%; background: rgba(2, 9, 16, 0.95); border: 1px solid rgba(0, 229, 255, 0.25);
+    color: #fff; padding: 8px 10px; font-family: "JBM", monospace; font-size: 11px; outline: none;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  .vis-in:focus { border-color: var(--c); }
+  .vis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .vbtn {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-family: "ORB"; font-size: 8.5px; font-weight: 800; letter-spacing: 1.2px;
+    padding: 11px 8px; cursor: pointer;
+    background: linear-gradient(180deg, rgba(0, 229, 255, 0.12), rgba(2, 12, 22, 0.95));
+    border: 1px solid rgba(0, 229, 255, 0.4); color: var(--c);
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  }
+  .vbtn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; flex-shrink: 0; }
+  .vbtn.gold { border-color: rgba(255, 179, 0, 0.55); color: var(--gold); background: linear-gradient(180deg, rgba(255, 179, 0, 0.14), rgba(20, 12, 2, 0.95)); }
+  .vbtn.green { border-color: rgba(0, 255, 163, 0.55); color: var(--green); background: linear-gradient(180deg, rgba(0, 255, 163, 0.14), rgba(2, 18, 12, 0.95)); }
+  .vbtn:active { transform: scale(0.95); }
+  .vis-out {
+    background: rgba(2, 7, 13, 0.95); border: 1px solid rgba(0, 229, 255, 0.16);
+    border-left: 2px solid var(--c);
+    padding: 10px; font-size: 11.5px; line-height: 1.5; color: #e6f4ff; min-height: 70px; white-space: pre-wrap;
+  }
+
+  /* === SECTOR 03: VAULT (READ-ONLY ENCRYPTED VAULT) === */
+  .fbar { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line-soft); background: #01050a; flex-shrink: 0; }
+  .fbar input {
+    flex: 1; background: rgba(4, 13, 22, 0.95); border: 1px solid rgba(0, 229, 255, 0.25);
+    color: #fff; padding: 8px 10px; font-family: "JBM", monospace; font-size: 11px; outline: none;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  .fbtn {
+    font-family: "ORB"; background: rgba(0, 229, 255, 0.12); border: 1px solid rgba(0, 229, 255, 0.45);
+    color: var(--c); padding: 0 11px; font-size: 8.5px; font-weight: 800; letter-spacing: 1.2px; cursor: pointer;
+    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  }
+  .fbtn:active { background: rgba(0, 229, 255, 0.28); }
+  .allow-strip {
+    padding: 5px 10px; font-size: 8px; font-weight: 800; color: var(--green);
+    background: rgba(0, 255, 163, 0.06); border-bottom: 1px solid rgba(0, 255, 163, 0.18);
+    letter-spacing: 1px; display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
+  .fpath {
+    padding: 5px 10px; font-size: 9.5px; color: #7aa3c7; background: #000000;
+    border-bottom: 1px solid #0b1b29; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+  }
+  .fpath span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .flist { flex: 1; overflow-y: auto; padding: 7px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .fitem {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: linear-gradient(90deg, rgba(5, 15, 25, 0.94), rgba(1, 5, 10, 0.98));
+    border: 1px solid rgba(0, 229, 255, 0.15);
+    border-left: 2.5px solid var(--c);
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+    padding: 8px 10px;
+  }
+  .fitem.ext-pdf { border-left-color: #ff5c7c; }
+  .fitem.ext-doc, .fitem.ext-docx { border-left-color: #60a5fa; }
+  .fitem.ext-xls, .fitem.ext-xlsx, .fitem.ext-csv { border-left-color: var(--green); }
+  .fitem.ext-ppt, .fitem.ext-pptx { border-left-color: var(--gold); }
+  .fitem.ext-jpg, .fitem.ext-jpeg, .fitem.ext-png { border-left-color: #c084fc; }
+  .fitem.ext-mp4, .fitem.ext-mkv, .fitem.ext-mov, .fitem.ext-avi, .fitem.ext-webm, .fitem.ext-m4v { border-left-color: #ff6b35; }
+
+  .fmeta { flex: 1; min-width: 0; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+  .badge {
+    font-family: "ORB"; font-size: 7.5px; font-weight: 800; padding: 4px 5px;
+    min-width: 38px; text-align: center; flex-shrink: 0;
+    border: 1px solid rgba(0, 229, 255, 0.35); color: var(--c); background: rgba(0, 229, 255, 0.08);
+  }
+  .badge.pdf { color: #ff5c7c; border-color: rgba(255, 92, 124, 0.45); background: rgba(255, 92, 124, 0.09); }
+  .badge.doc, .badge.docx { color: #60a5fa; border-color: rgba(96, 165, 250, 0.45); background: rgba(96, 165, 250, 0.09); }
+  .badge.xls, .badge.xlsx, .badge.csv { color: var(--green); border-color: rgba(0, 255, 163, 0.45); background: rgba(0, 255, 163, 0.09); }
+  .badge.ppt, .badge.pptx { color: var(--gold); border-color: rgba(255, 179, 0, 0.45); background: rgba(255, 179, 0, 0.09); }
+  .badge.jpg, .badge.jpeg, .badge.png { color: #c084fc; border-color: rgba(192, 132, 252, 0.45); background: rgba(192, 132, 252, 0.09); }
+  .badge.mp4, .badge.mkv, .badge.mov, .badge.avi, .badge.webm, .badge.m4v { color: #ff6b35; border-color: rgba(255, 107, 53, 0.55); background: rgba(255, 107, 53, 0.12); }
+  .ftext { flex: 1; min-width: 0; }
+  .fname { font-size: 11.5px; font-weight: 700; color: #eaf6ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fsub { font-size: 9px; color: var(--dim); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tg-btn {
+    font-family: "ORB"; background: rgba(0, 255, 163, 0.1); border: 1px solid rgba(0, 255, 163, 0.5);
+    color: var(--green); padding: 6px 9px; font-size: 8px; font-weight: 800; letter-spacing: 0.8px; flex-shrink: 0; cursor: pointer;
+    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  }
+  .tg-btn:active { background: rgba(0, 255, 163, 0.28); }
+
+  /* Preview Modal */
+  #modal { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.96); display: none; flex-direction: column; padding: 12px; }
+  #modal.show { display: flex; }
+  .mhdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .mtitle { font-family: "ORB"; font-size: 11px; font-weight: 800; color: var(--c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mbody { flex: 1; overflow-y: auto; margin: 10px 0; padding: 11px; background: #02070d; border: 1px solid rgba(0, 229, 255, 0.2); font-size: 11px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: #d4ebff; }
+
+  /* === SECTOR 04: SYS + SQUARE TOKEN MONITOR === */
+  .cfg { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .cfg label { font-size: 9.5px; color: #789ec0; font-family: "ORB"; letter-spacing: 0.8px; }
+  .cfg select, .cfg input {
+    width: 100%; background: #02070d; border: 1px solid rgba(0, 229, 255, 0.25); color: #fff;
+    padding: 8px 10px; font-family: "JBM", monospace; font-size: 11px; outline: none;
+    clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  }
+  .btn-row { display: flex; gap: 7px; }
+  .btn-p {
+    flex: 1; font-family: "ORB"; background: linear-gradient(180deg, rgba(0, 229, 255, 0.16), rgba(3, 22, 36, 0.95));
+    border: 1px solid var(--c); color: var(--c); padding: 9px 6px; font-size: 8px; font-weight: 800; letter-spacing: 1.1px; cursor: pointer;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  .btn-g {
+    flex: 1; font-family: "ORB"; background: linear-gradient(180deg, rgba(255, 179, 0, 0.14), rgba(24, 14, 2, 0.95));
+    border: 1px solid var(--gold); color: var(--gold); padding: 9px 6px; font-size: 8px; font-weight: 800; letter-spacing: 1.1px; cursor: pointer;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  .btn-p:active, .btn-g:active { transform: scale(0.96); }
+  .stat-line { font-size: 10px; color: #9fc2e0; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(0, 229, 255, 0.08); padding-bottom: 4px; }
+
+  /* 2x2 Square Token Telemetry Matrix */
+  .tok-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .tok-sq {
+    position: relative;
+    aspect-ratio: 1.38 / 1;
+    background: radial-gradient(circle at 85% 15%, rgba(0, 229, 255, 0.09), rgba(2, 8, 15, 0.98) 70%);
+    border: 1px solid rgba(0, 229, 255, 0.22);
+    clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+    padding: 8px 10px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .tok-sq::before {
+    content: ""; position: absolute; top: 0; left: 0; width: 3px; height: 100%;
+    background: var(--c); opacity: 0.65;
+  }
+  .tok-sq.spd::before { background: var(--green); }
+  .tok-sq.prm::before { background: var(--gold); }
+  .tok-k { font-family: "ORB"; font-size: 7px; font-weight: 800; letter-spacing: 1.6px; color: #7096b8; }
+  .tok-v { font-family: "ORB"; font-size: 20px; font-weight: 900; color: var(--c); line-height: 1.05; text-shadow: 0 0 12px rgba(0, 229, 255, 0.35); }
+  .tok-v.g { color: var(--green); text-shadow: 0 0 12px rgba(0, 255, 163, 0.35); }
+  .tok-v.a { color: var(--gold); text-shadow: 0 0 12px rgba(255, 179, 0, 0.35); }
+  .tok-sub { font-size: 8.5px; color: #6787a6; }
+
+  .ctx-track {
+    position: relative; width: 100%; height: 8px; background: #050f19;
+    border: 1px solid rgba(0, 229, 255, 0.2); overflow: hidden;
+  }
+  .ctx-track::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(90deg, transparent 0, transparent 10px, rgba(0, 0, 0, 0.75) 10px, rgba(0, 0, 0, 0.75) 12px);
+  }
+  .ctx-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--c), var(--green), var(--gold)); box-shadow: 0 0 10px var(--c); transition: width 0.5s; }
+
+  /* === NON-BUTTON SWIPE HORIZON TELEMETRY RAIL (4 SECTORS) === */
+  .page-dots {
+    position: relative; pointer-events: none;
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 5px 10px 6px; background: #000000;
+    border-top: 1px solid rgba(0, 229, 255, 0.16); flex-shrink: 0;
+  }
+  .rail-labels {
+    display: grid; grid-template-columns: repeat(4, 1fr); text-align: center;
+    font-family: "ORB"; font-size: 7px; font-weight: 800; letter-spacing: 1.4px; color: #365570;
+  }
+  .rail-labels span { transition: color 0.2s, text-shadow 0.2s; }
+  .rail-labels span.active { color: var(--c); text-shadow: 0 0 8px rgba(0, 229, 255, 0.65); }
+  .rail-bar {
+    position: relative; width: 100%; height: 2.5px; background: #0b1b2b; border-radius: 2px; overflow: hidden;
+  }
+  #railGlider {
+    position: absolute; top: 0; left: 0; width: 25%; height: 100%;
+    background: linear-gradient(90deg, transparent, var(--c), #ffffff, var(--c), transparent);
+    box-shadow: 0 0 10px var(--c);
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+  #railGlider.dragging { transition: none; }
+  .pdot { display: none; }
+  #pageLabel { display: none; }
+
+  /* === STARK MARK-V HOLOGRAPHIC CYBER-KEYBOARD (ZERO-LAG GPU COMPOSITED) === */
+  #starkKb {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 95;
+    background: #020b14;
+    border-top: 1.5px solid var(--c);
+    padding: 6px 4px 8px;
+    display: none; flex-direction: column; gap: 5px;
+    contain: layout style paint;
+    touch-action: none;
+    user-select: none;
+  }
+  #starkKb.show { display: flex; }
+  .kb-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 5px 8px; background: #041829;
+    border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 4px;
+  }
+  .kb-prev {
+    flex: 1; min-width: 0; font-size: 12px; color: #ffffff;
+    overflow-x: auto; white-space: nowrap; scrollbar-width: none;
+  }
+  .kb-prev::-webkit-scrollbar { display: none; }
+  .kb-prev b { font-family: "ORB"; font-size: 8px; color: var(--gold); margin-right: 6px; letter-spacing: 1px; }
+  .kb-cur { display: inline-block; width: 6px; height: 12px; background: var(--c); vertical-align: -2px; margin-left: 1px; }
+  .kb-mini {
+    font-family: "ORB"; font-size: 7.5px; font-weight: 800; letter-spacing: 1px;
+    padding: 5px 8px; background: #03121e; border: 1px solid rgba(0, 229, 255, 0.4);
+    border-radius: 3px; color: var(--c); cursor: pointer; touch-action: none;
+  }
+  .kb-mini.close { border-color: rgba(255, 46, 85, 0.55); color: var(--red); }
+  .kb-layer { display: flex; flex-direction: column; gap: 5px; width: 100%; }
+  .kb-row { display: flex; justify-content: center; gap: 4px; width: 100%; }
+  .kb-k {
+    flex: 1; height: 40px; min-width: 0;
+    background: #061828;
+    border: 1px solid rgba(0, 229, 255, 0.32);
+    border-bottom: 2px solid rgba(0, 229, 255, 0.58);
+    border-radius: 4px;
+    color: #eaf8ff; font-family: "JBM", monospace; font-size: 15px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; touch-action: none; user-select: none;
+  }
+  .kb-k.pressed { background: #005b78; border-color: #ffffff; color: #ffffff; }
+  .kb-k.fn { flex: 1.35; font-family: "ORB"; font-size: 8.5px; color: var(--gold); border-color: rgba(255, 179, 0, 0.45); background: #141004; }
+  .kb-k.fn.on { background: #4a3300; color: #ffffff; border-color: var(--gold); }
+  .kb-k.sp { flex: 3.6; font-family: "ORB"; font-size: 8.5px; letter-spacing: 2px; color: var(--c); }
+  .kb-k.go {
+    flex: 1.7; font-family: "ORB"; font-size: 9px; letter-spacing: 1.2px;
+    background: #042b1c; border-color: var(--green); color: var(--green);
+  }
+
+  /* === CENTERED STATIONARY STARK MARK-85 SLEEP HUB === */
+  #oledSaver {
+    position: fixed; inset: 0; z-index: 80;
+    background:
+      radial-gradient(circle at 50% 46%, rgba(0, 229, 255, 0.11) 0%, rgba(0, 80, 140, 0.03) 34%, #000000 66%),
+      #000000;
+    display: none; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 30px 18px 28px; overflow: hidden;
+  }
+  #oledSaver.show { display: flex; }
+  #oledSaver.unlocking {
+    opacity: 0;
+    transform: scale(1.06);
+    transition: opacity 0.36s ease-out, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bio-scanner {
+    position: relative; width: 66px; height: 66px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 229, 255, 0.14) 0%, rgba(0, 14, 26, 0.7) 68%, transparent 100%);
+    border: 1px solid rgba(0, 229, 255, 0.45);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.22), inset 0 0 12px rgba(0, 229, 255, 0.16);
+    overflow: hidden;
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.25s;
+  }
+  .bio-scanner svg {
+    width: 36px; height: 36px; fill: none; stroke: var(--c); stroke-width: 1.7;
+    stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.75));
+    transition: stroke 0.2s, filter 0.2s;
+  }
+  .bio-scanline {
+    position: absolute; left: 8px; right: 8px; height: 2px;
+    background: linear-gradient(90deg, transparent, #ffffff, var(--c), transparent);
+    box-shadow: 0 0 8px var(--c);
+    animation: bioSweep 1.8s ease-in-out infinite alternate;
+  }
+  @keyframes bioSweep { 0% { top: 12px; opacity: 0.35; } 50% { opacity: 1; } 100% { top: 52px; opacity: 0.35; } }
+  @keyframes bioShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px); }
+    40% { transform: translateX(7px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+  .bio-scanner.help {
+    border-color: var(--gold);
+    box-shadow: 0 0 22px rgba(255, 179, 0, 0.42);
+  }
+  .bio-scanner.help svg { stroke: var(--gold); filter: drop-shadow(0 0 6px rgba(255, 179, 0, 0.85)); }
+  .bio-scanner.help .bio-scanline { background: linear-gradient(90deg, transparent, #fff, var(--gold), transparent); }
+  .bio-scanner.err {
+    border-color: var(--red);
+    box-shadow: 0 0 26px rgba(255, 46, 85, 0.65), inset 0 0 14px rgba(255, 46, 85, 0.3);
+    animation: bioShake 0.36s ease-in-out;
+  }
+  .bio-scanner.err svg { stroke: var(--red); filter: drop-shadow(0 0 8px rgba(255, 46, 85, 0.9)); }
+  .bio-scanner.err .bio-scanline { background: linear-gradient(90deg, transparent, #fff, var(--red), transparent); }
+  .bio-scanner.ok {
+    border-color: var(--green);
+    box-shadow: 0 0 32px rgba(0, 255, 163, 0.85), inset 0 0 18px rgba(0, 255, 163, 0.45);
+    transform: scale(1.12);
+  }
+  .bio-scanner.ok svg { stroke: var(--green); filter: drop-shadow(0 0 10px rgba(0, 255, 163, 1)); }
+  .bio-scanner.ok .bio-scanline { display: none; }
+  #oledPinBtn.attn {
+    background: rgba(255, 179, 0, 0.22);
+    box-shadow: 0 0 14px rgba(255, 179, 0, 0.65);
+    animation: pulseDot 1s infinite;
+  }
+  .sh-top {
+    width: 100%; max-width: 320px; text-align: center; pointer-events: none;
+  }
+  .sh-brand {
+    font-family: "ORB"; font-size: 9px; font-weight: 900; letter-spacing: 3.4px;
+    color: var(--c); text-shadow: 0 0 10px rgba(0, 229, 255, 0.5);
+  }
+  .sh-sub {
+    font-family: "ORB"; font-size: 6.8px; letter-spacing: 2.4px; color: #4c7394; margin-top: 4px;
+  }
+  .sh-rule {
+    width: 100%; height: 1px; margin-top: 8px;
+    background: linear-gradient(90deg, transparent, rgba(0, 229, 255, 0.55), var(--gold), rgba(0, 229, 255, 0.55), transparent);
+  }
+  #oledDrift {
+    position: relative; width: 304px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .oled-ring-box {
+    position: relative; width: 296px; height: 296px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #oledCanvas { position: absolute; inset: 0; width: 296px; height: 296px; }
+  .oled-center {
+    position: relative; z-index: 2; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    padding: 14px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 24, 40, 0.72) 0%, rgba(0, 0, 0, 0.15) 75%, transparent 100%);
+  }
+  .oled-tag {
+    font-family: "ORB"; font-size: 7.5px; font-weight: 800; letter-spacing: 3px;
+    color: var(--c); margin-bottom: 5px; opacity: 0.9;
+  }
+  .oled-time-row { display: flex; align-items: baseline; justify-content: center; gap: 4px; }
+  .oled-clock {
+    font-family: "ORB"; font-size: 46px; font-weight: 900; letter-spacing: 2px; line-height: 1;
+    color: #ffffff; text-shadow: 0 0 22px rgba(0, 229, 255, 0.75), 0 0 6px rgba(0, 229, 255, 0.5);
+  }
+  .oled-sec {
+    font-family: "ORB"; font-size: 14px; font-weight: 900; color: var(--gold);
+    letter-spacing: 1px; text-shadow: 0 0 10px rgba(255, 179, 0, 0.5);
+  }
+  .oled-date {
+    font-family: "ORB"; font-size: 8.5px; font-weight: 800; letter-spacing: 2.8px;
+    color: #88b8de; margin-top: 7px;
+  }
+  .sh-bot {
+    width: 100%; max-width: 320px; display: flex; flex-direction: column;
+    align-items: center; gap: 9px; pointer-events: none;
+  }
+  .oled-pills {
+    width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  }
+  .oled-p {
+    font-family: "ORB"; font-size: 8px; font-weight: 800; letter-spacing: 1px; text-align: center;
+    padding: 5px 6px; background: rgba(2, 14, 24, 0.82);
+    border: 1px solid rgba(0, 229, 255, 0.32); color: var(--c);
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  .oled-p.g { border-color: rgba(0, 255, 163, 0.42); color: var(--green); }
+  .oled-p.a { border-color: rgba(255, 179, 0, 0.45); color: var(--gold); }
+  .oled-wake-bar {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 7px 14px;
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    background: linear-gradient(90deg, rgba(0, 229, 255, 0.04), rgba(0, 26, 44, 0.8), rgba(0, 229, 255, 0.04));
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+  .oled-wdot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--green);
+    box-shadow: 0 0 10px var(--green); animation: pulseDot 1.8s infinite;
+  }
+  .oled-wtxt {
+    font-family: "ORB"; font-size: 8.5px; font-weight: 900; letter-spacing: 2.2px; color: #dff8ff;
+  }
+  .oled-hint {
+    font-family: "ORB"; font-size: 6.8px; letter-spacing: 2.4px; color: #436685;
+  }
+
+  #toast {
+    position: fixed; top: 50px; left: 50%; transform: translateX(-50%) translateY(-10px); z-index: 90;
+    background: rgba(2, 18, 30, 0.96); border: 1px solid var(--c); color: var(--c);
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    padding: 6px 15px; font-family: "ORB"; font-size: 9px; font-weight: 800; letter-spacing: 1px;
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.35);
+    opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.err { border-color: var(--red); color: var(--red); background: rgba(34, 4, 12, 0.96); box-shadow: 0 0 16px rgba(255, 46, 85, 0.4); }
+</style>
+</head>
+<body>
+<div id="crt"></div>
+<div id="app">
+  <!-- STARK TACTICAL TOP HUD -->
+  <div class="hdr">
+    <div class="brand">
+      <div class="dot-wrap"><div id="dot" class="dot off"></div></div>
+      <div class="brand-txt">
+        <div class="mark">FRIDAY<span>MK-V</span></div>
+        <div id="hudClock" class="mark-sub">STARK NEURAL OS</div>
+      </div>
+    </div>
+    <div class="pills">
+      <div id="j6Bat" class="pill bat">J6 --%</div>
+      <div class="pill"><b id="meshMs">--</b></div>
+      <div id="cpuBadge" class="pill cpu">CPU --</div>
+      <div id="gpuBadge" class="pill gpu">GPU --</div>
+    </div>
+  </div>
+
+  <div id="pagerWrap" class="pager-wrap">
+  <div id="pagerTrack" class="pager-track">
+  <!-- 1: CORE -->
+  <div id="v-voice" class="view">
+    <div class="orb-stage">
+      <div class="hud-wing-top">
+        <span>SEC.01 // <b>NEURAL CORE</b></span>
+        <span>ENC // <b>TAILSCALE P2P</b></span>
+      </div>
+      <div class="orb-row">
+        <button id="quickCamBtn" class="side-act" title="Snap Vision">
+          <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span>LOOK</span>
+          <span class="pod-sub">OPT.CAM</span>
+        </button>
+        <div id="orb" class="orb-wrap">
+          <canvas id="orbCanvas" width="336" height="336"></canvas>
+          <div class="core-halo"></div>
+          <div class="core">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+          </div>
+        </div>
+        <button id="quickVaultBtn" class="side-act" title="Files Vault">
+          <svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span>VAULT</span>
+          <span class="pod-sub">RO.LOCK</span>
+        </button>
+      </div>
+      <div id="orbState" class="orb-state">SAY "FRIDAY" OR TAP</div>
+      <div id="orbSub" class="orb-sub">Hands-Free Voice Armed · RTX 3050 Ti · Read-Only</div>
+      <div class="core-ctrl-bar">
+        <button id="quickLockBtn" class="cctrl-btn">&#128274; LOCK</button>
+        <button id="aiSleepBtn" class="cctrl-btn">&#9790; AI SLEEP</button>
+        <button id="endChatBtn" class="cctrl-btn stop">&#9632; END CHAT</button>
+        <button id="interruptBtn" class="cctrl-btn intr">&#9889; INTERRUPT</button>
+        <button id="muteReplyBtn" class="cctrl-btn stop">&#9632; MUTE</button>
+      </div>
+    </div>
+
+    <div class="chips">
+      <div class="chip" data-q="What are today's top tech news headlines?">Live Tech News</div>
+      <div class="chip" data-q="Read my CV and tell me a quick summary">Read My CV</div>
+      <div class="chip" data-q="List the documents on my Desktop">Desktop Docs</div>
+      <div class="chip" data-q="Go to YouTube on my Samsung TV">TV YouTube</div>
+    </div>
+
+    <div id="feed" class="feed">
+      <div class="msg ai">
+        <div class="who"><span>FRIDAY</span><i>MK-V ONLINE</i></div>
+        Systems online, Boss. Say <b>"FRIDAY"</b> anytime for hands-free voice control, ask me to search the live web or read your files, beam documents to Telegram, or command your 65" Samsung TV.
+      </div>
+    </div>
+
+    <div class="composer">
+      <input id="chatIn" type="text" inputmode="none" data-kb="CMD" placeholder="Transmit command to FRIDAY..." autocomplete="off">
+      <button id="sendBtn" class="send-btn">SEND</button>
+    </div>
+  </div>
+
+  <!-- 2: VISION -->
+  <div id="v-vision" class="view">
+    <div class="vis-wrap">
+      <div class="card">
+        <div class="chdr">
+          <span>OPTICAL SENSOR // GPU VISION</span>
+          <span class="chdr-tag">SEC.02</span>
+        </div>
+        <div id="visBox" class="vis-box">
+          <div class="ret-c tl"></div><div class="ret-c tr"></div>
+          <div class="ret-c bl"></div><div class="ret-c br"></div>
+          <div class="ret-hud">HUD.RETICLE // MULTIMODAL</div>
+          <div class="vis-scan"></div>
+          <img id="visImg" alt="Capture">
+          <div id="visEmpty" class="vis-empty">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="3" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="3" y1="12" x2="7" y2="12"/><line x1="17" y1="12" x2="21" y2="12"/><circle cx="12" cy="12" r="2"/></svg>
+            <div>Select any tactical capture mode below to engage FRIDAY's optical sensor and analyze on your RTX 3050 Ti GPU.</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-family:'ORB';font-size:7.5px;color:var(--gold);letter-spacing:1px;white-space:nowrap;">TRANSLATE TO:</span>
+          <select id="visLangSel" class="vis-in" style="padding:6px 8px;font-size:10.5px;">
+            <option value="English">English (Default — No Translation)</option>
+            <option value="Bahasa Melayu">Bahasa Melayu (Malay)</option>
+            <option value="Mandarin Chinese">Mandarin Chinese (简体中文)</option>
+            <option value="Tamil">Tamil (தமிழ்)</option>
+            <option value="Hindi">Hindi (हिन्दी)</option>
+            <option value="Spanish">Spanish (Español)</option>
+            <option value="French">French (Français)</option>
+            <option value="Japanese">Japanese (日本語)</option>
+            <option value="Korean">Korean (한국어)</option>
+            <option value="German">German (Deutsch)</option>
+            <option value="Arabic">Arabic (العربية)</option>
+          </select>
+        </div>
+        <input id="visPrompt" class="vis-in" type="text" inputmode="none" data-kb="VISION" placeholder="Optional: object to hunt live (e.g. keys, mug) or photo prompt">
+        <button id="vLiveBtn" class="vbtn" style="width:100%;border-color:var(--green);color:var(--green);background:linear-gradient(180deg, rgba(0, 255, 163, 0.18), rgba(2, 24, 16, 0.96));box-shadow:0 0 14px rgba(0,255,163,0.16);">
+          <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          LIVE AI CAMERA HUD (REAL-TIME OBJECT DETECTION)
+        </button>
+        <div class="vis-grid">
+          <button id="vDescBtn" class="vbtn">
+            <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            DESCRIBE
+          </button>
+          <button id="vOcrBtn" class="vbtn gold">
+            <svg viewBox="0 0 24 24"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3M7 12h10"/></svg>
+            READ TEXT
+          </button>
+          <button id="vBothBtn" class="vbtn green">
+            <svg viewBox="0 0 24 24"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+            ANALYZE + TG
+          </button>
+          <button id="vTgOnlyBtn" class="vbtn">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="3"/></svg>
+            SNAP &rarr; TG
+          </button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="chdr">
+          <span>FRIDAY TELEMETRY OUTPUT</span>
+          <span class="chdr-tag">NEURAL.VIS</span>
+        </div>
+        <div id="visOut" class="vis-out">Optical targeting idle. Ready for capture, Boss.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3: VAULT -->
+  <div id="v-files" class="view">
+    <div class="fbar">
+      <input id="searchIn" type="text" inputmode="none" data-kb="VAULT" placeholder="Search MP4, Videos, PDF, DOCX, PPTX, JPG...">
+      <button id="searchBtn" class="fbtn">SEARCH</button>
+    </div>
+    <div class="allow-strip">
+      <span>&#128274; STRICT READ-ONLY VAULT: MP4 · VIDEOS · DOC · DOCX · PDF · PPTX · XLSX · JPG · PNG</span>
+    </div>
+    <div class="fpath">
+      <span id="curPath">Quick Places</span>
+      <button id="upBtn" class="fbtn" style="padding:4px 9px;">UP</button>
+    </div>
+    <div id="flist" class="flist"></div>
+  </div>
+
+  <!-- 4: SYSTEM -->
+  <div id="v-config" class="view">
+    <div class="cfg">
+      <!-- SQUARE TOKEN MONITORING MATRIX -->
+      <div class="card">
+        <div class="chdr">
+          <span>TOKEN MONITOR // LOCAL GPU</span>
+          <button id="resetTokBtn" class="fbtn" style="padding:3px 8px;">RESET</button>
+        </div>
+        <div class="tok-grid">
+          <div class="tok-sq">
+            <div class="tok-k">TOTAL TOKENS</div>
+            <div id="tTotal" class="tok-v">0</div>
+            <div id="tReqs" class="tok-sub">0 requests</div>
+          </div>
+          <div class="tok-sq spd">
+            <div class="tok-k">GPU SPEED</div>
+            <div id="tTps" class="tok-v g">0.0</div>
+            <div class="tok-sub">tokens / sec</div>
+          </div>
+          <div class="tok-sq prm">
+            <div class="tok-k">PROMPT IN</div>
+            <div id="tPrompt" class="tok-v a">0</div>
+            <div id="tLastP" class="tok-sub">last: 0</div>
+          </div>
+          <div class="tok-sq">
+            <div class="tok-k">OUTPUT GEN</div>
+            <div id="tOutput" class="tok-v">0</div>
+            <div id="tLastO" class="tok-sub">last: 0</div>
+          </div>
+        </div>
+        <div class="stat-line" style="border:none;padding:0;margin-top:2px;"><span>Context Window Load</span><b id="tCtxTxt">0 / 8192</b></div>
+        <div class="ctx-track"><div id="tCtxBar" class="ctx-fill"></div></div>
+      </div>
+
+      <!-- CPU, GPU, BATTERY, STORAGE & OLED PROTECTION -->
+      <div class="card">
+        <div class="chdr"><span>HARDWARE &amp; OLED SHIELD</span><span class="chdr-tag">SEC.04</span></div>
+        <div class="stat-line"><span>Laptop Host</span><b id="cHost">--</b></div>
+        <div class="stat-line"><span>Laptop CPU</span><b id="cCpu" style="color:var(--c)">--</b></div>
+        <div class="stat-line"><span>Laptop GPU</span><b id="cGpu">--</b></div>
+        <div class="stat-line"><span>J6 Battery</span><b id="cJ6Bat" style="color:var(--green)">--</b></div>
+        <div class="stat-line" style="border:none;padding-bottom:2px;"><span>J6 Internal Storage</span><b id="cJ6Stor" style="color:var(--c)">--</b></div>
+        <div class="ctx-track" style="height:6px;margin-bottom:2px;"><div id="j6StorBar" class="ctx-fill" style="width:0%;"></div></div>
+        <div class="stat-line"><span>File Security</span><b style="color:var(--green)">READ-ONLY · ZERO DELETE</b></div>
+        <div class="stat-line"><span>Voice Wake ("FRIDAY")</span><b id="wakeStatus" style="color:var(--green)">ARMED · HANDS-FREE</b></div>
+        <div class="stat-line"><span>OLED Protection</span><b id="oledStatus" style="color:var(--c)">SHIFT + 3M AMBIENT</b></div>
+        <div class="stat-line"><span>Stark Biometric Lock</span><b id="bioLockStatus" style="color:var(--green)">FINGERPRINT ARMED</b></div>
+        <div class="stat-line"><span>Biometric Audit</span><b id="bioAuditStatus" style="color:var(--c)">READY · 0 DENIED</b></div>
+        <div class="btn-row">
+          <button id="wakeToggleBtn" class="btn-p">PAUSE "FRIDAY" WAKE</button>
+          <button id="oledNowBtn" class="btn-g">LOCK SCREEN NOW</button>
+        </div>
+        <div class="btn-row">
+          <button id="bioToggleBtn" class="btn-p">TOGGLE FINGERPRINT LOCK</button>
+          <button id="oledToggleBtn" class="btn-g">3M AUTO-SLEEP</button>
+        </div>
+      </div>
+
+      <!-- MODELS & VOICE -->
+      <div class="card">
+        <div class="chdr"><span>NEURAL MODELS &amp; VOICE</span><span class="chdr-tag">MARVEL AI</span></div>
+        <label>Fast Voice / File Model (Ollama)</label>
+        <select id="modelSel"></select>
+        <label>Camera Vision Model (Multimodal)</label>
+        <select id="vmodelSel"></select>
+        <label>FRIDAY Neural Voice (Offline)</label>
+        <select id="voiceSel">
+          <option value="friday-custom">Custom FRIDAY — Your Uploaded Studio Voice (Cloned)</option>
+          <option value="mcu-tipperary">MCU FRIDAY — Kerry Style (Southern Irish · Cork)</option>
+          <option value="mcu-dublin">MCU FRIDAY — Warm Dublin Irish</option>
+          <option value="mcu-dublin-crisp">MCU FRIDAY — Tactical Dublin Irish</option>
+          <option value="mcu-athlone">MCU FRIDAY — Midlands Irish (Athlone)</option>
+          <option value="cori-hd">Stark OS HD — Cori (22kHz Studio AI)</option>
+          <option value="alba-celtic">Stark Celtic — Alba (Warm Celtic)</option>
+          <option value="prudence-ai">Stark Tactical — Prudence (Calm Operator)</option>
+          <option value="friday-irish">Classic Jenny — Clean British/Celtic</option>
+          <option value="mute">Muted (Text Only)</option>
+        </select>
+        <div class="btn-row">
+          <button id="testVoiceBtn" class="btn-g">TEST VOICE</button>
+          <button id="saveModelBtn" class="btn-p">SAVE VOICE &amp; MODELS</button>
+        </div>
+        <div class="btn-row">
+          <button id="clearMemBtn" class="btn-g">CLEAR CONVERSATION MEMORY</button>
+        </div>
+      </div>
+
+      <!-- LOCAL RAG KNOWLEDGE BASE (BGE-M3 HYBRID) -->
+      <div class="card">
+        <div class="chdr"><span>RAG KNOWLEDGE BASE // HYBRID</span><span class="chdr-tag">BGE-M3</span></div>
+        <div class="stat-line"><span>Index Status</span><b id="ragStatus" style="color:var(--c)">CHECKING...</b></div>
+        <div class="stat-line"><span>Last Sync</span><b id="ragProg" style="color:var(--dim)">--</b></div>
+        <div id="ragFoldersList" style="display:flex;flex-direction:column;gap:5px;margin:4px 0;"></div>
+        <label>Add Custom Folder (Path or Alias like "UNIMY" / "D:\Notes")</label>
+        <input id="ragAddIn" type="text" inputmode="none" data-kb="RAG FOLDER" placeholder="e.g. D:\Notes or Desktop\FRIDAY-Knowledge">
+        <div class="btn-row">
+          <button id="ragAddBtn" class="btn-g">+ ADD FOLDER</button>
+          <button id="ragSyncBtn" class="btn-p" style="border-color:var(--green);color:var(--green);">SYNC RAG INDEX</button>
+        </div>
+      </div>
+
+      <!-- TELEGRAM -->
+      <div class="card">
+        <div class="chdr"><span>TELEGRAM FILE DELIVERY</span><span class="chdr-tag">BOT API</span></div>
+        <div class="stat-line"><span>Status</span><b id="tgStatus">NOT CONFIGURED</b></div>
+        <label>Telegram Bot Token (@BotFather)</label>
+        <input id="tgToken" type="password" inputmode="none" data-kb="TG TOKEN" placeholder="Already saved (@YourFridayBot) — leave blank unless changing">
+        <label>Numeric Chat ID (Auto-Detected)</label>
+        <input id="tgChat" type="text" inputmode="none" data-kb="TG CHAT" placeholder="Auto-fills once you tap Start in Telegram">
+        <div class="btn-row">
+          <button id="tgDetectBtn" class="btn-g">AUTO-DETECT</button>
+          <button id="tgSaveBtn" class="btn-p">SAVE TELEGRAM</button>
+        </div>
+      </div>
+
+      <!-- SAMSUNG SMART TV -->
+      <div class="card">
+        <div class="chdr"><span>SAMSUNG SMART TV // WI-FI &amp; WOL</span><span class="chdr-tag">TIZEN OS</span></div>
+        <div class="stat-line"><span>Detected TV</span><b id="tvStatus" style="color:var(--green)">65" Crystal UHD (192.168.1.100)</b></div>
+        <div class="btn-row">
+          <button class="btn-p tv-act" data-tv="on" style="border-color:var(--green);color:var(--green);">TV ON</button>
+          <button class="btn-g tv-act" data-tv="off" style="border-color:var(--red);color:var(--red);">TV OFF</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn-p tv-act" data-tv="youtube">GO TO YOUTUBE</button>
+          <button class="btn-p tv-act" data-tv="disney" style="border-color:#60a5fa;color:#60a5fa;">GO TO DISNEY+</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn-g tv-act" data-tv="prime">GO TO AMAZON PRIME</button>
+          <button id="tvDiscBtn" class="btn-p">SYNC TV WI-FI</button>
+        </div>
+      </div>
+
+      <!-- DEVICE CONTROLS -->
+      <div class="card">
+        <div class="chdr"><span>J6 SYSTEM CONTROLS</span><span class="chdr-tag">HOST OS</span></div>
+        <div class="btn-row">
+          <button id="openTsBtn" class="btn-p">OPEN TAILSCALE</button>
+          <button id="openSetBtn" class="btn-g">ANDROID SETTINGS</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  </div>
+  </div>
+
+  <!-- SWIPE-ONLY SECTOR HORIZON TELEMETRY RAIL (4 SECTORS) -->
+  <div class="page-dots">
+    <div class="rail-labels">
+      <span class="rlbl active" data-i="0">01 CORE</span>
+      <span class="rlbl" data-i="1">02 VISION</span>
+      <span class="rlbl" data-i="2">03 VAULT</span>
+      <span class="rlbl" data-i="3">04 SYS</span>
+    </div>
+    <div class="rail-bar"><div id="railGlider"></div></div>
+    <div class="pdot active" data-i="0"></div>
+    <div class="pdot" data-i="1"></div>
+    <div class="pdot" data-i="2"></div>
+    <div class="pdot" data-i="3"></div>
+    <span id="pageLabel">CORE</span>
+  </div>
+</div>
+
+<!-- STARK MARK-V HOLOGRAPHIC CYBER-KEYBOARD -->
+<div id="starkKb">
+  <div class="kb-top">
+    <div class="kb-prev"><b id="kbLabel">CMD //</b><span id="kbPreviewTxt"></span><span class="kb-cur"></span></div>
+    <button id="kbPasteBtn" class="kb-mini">PASTE</button>
+    <button id="kbClearBtn" class="kb-mini">CLR</button>
+    <button id="kbCloseBtn" class="kb-mini close">&#10005;</button>
+  </div>
+  <div id="kbRows" style="display:flex;flex-direction:column;gap:5px;"></div>
+</div>
+
+<!-- CENTERED STATIONARY STARK MARK-85 SLEEP HUB -->
+<div id="oledSaver">
+  <div class="sh-top">
+    <div class="sh-brand">FRIDAY // MARK-V</div>
+    <div class="sh-sub">STARK HOLOGRAPHIC STANDBY MATRIX</div>
+    <div class="sh-rule"></div>
+  </div>
+  <div id="oledDrift">
+    <div class="oled-ring-box">
+      <canvas id="oledCanvas" width="592" height="592"></canvas>
+      <div class="oled-center">
+        <div class="oled-tag">ARC.CORE // ONLINE</div>
+        <div class="oled-time-row">
+          <span id="oledTime" class="oled-clock">--:--</span>
+          <span id="oledSec" class="oled-sec">00</span>
+        </div>
+        <div id="oledDate" class="oled-date">---</div>
+      </div>
+    </div>
+  </div>
+  <div class="sh-bot" style="pointer-events:auto;">
+    <div id="oledBioScanner" class="bio-scanner">
+      <div class="bio-scanline"></div>
+      <svg viewBox="0 0 24 24">
+        <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
+        <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
+        <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
+        <path d="M2 12a10 10 0 0 1 18-6"/>
+        <path d="M2 16h.01"/>
+        <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
+        <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
+        <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
+        <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
+      </svg>
+    </div>
+    <div class="oled-pills">
+      <span id="oledBat" class="oled-p g">J6 --%</span>
+      <span id="oledCpu" class="oled-p">CPU --</span>
+      <span id="oledGpu" class="oled-p a">GPU --</span>
+    </div>
+    <div id="oledBioBar" class="oled-wake-bar">
+      <div id="oledWakeDot" class="oled-wdot"></div>
+      <div id="oledWakeTxt" class="oled-wtxt">BIOMETRIC LOCK · TOUCH REAR SENSOR</div>
+    </div>
+    <div class="sh-rule" style="margin-top:0;"></div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:10px;width:100%;">
+      <div id="oledHintTxt" class="oled-hint">TOUCH REAR FINGERPRINT SENSOR TO UNLOCK</div>
+      <button id="oledPinBtn" class="cctrl-btn" style="display:none;padding:4px 9px;font-size:7px;border-color:var(--gold);color:var(--gold);">PIN</button>
+    </div>
+  </div>
+</div>
+
+<!-- FILE PREVIEW MODAL -->
+<div id="modal">
+  <div class="mhdr">
+    <div id="mTitle" class="mtitle">file.pdf</div>
+    <div style="display:flex;gap:6px;">
+      <button id="mSendTg" class="tg-btn">&#9992; TELEGRAM</button>
+      <button id="mClose" class="fbtn" style="padding:6px 10px;">CLOSE</button>
+    </div>
+  </div>
+  <div id="mBody" class="mbody">Loading...</div>
+</div>
+
+<div id="toast">OK</div>
+
+<script>
+(function() {
+  var $ = function(id) { return document.getElementById(id); };
+  var hasNative = typeof window.FridayNative !== "undefined";
+  var recording = false, busy = false, orbState = "idle", micLevel = 0, kbOpen = false, inConv = false;
+  var curDir = "", parentDir = "", previewPath = "", currentVisionModel = "gemma4:latest";
+  var webAudio = new Audio();
+  var lastJ6Bat = "--%";
+
+  /* Subtle Stark HUD WebAudio Micro-Chirps */
+  var audioCtx = null;
+  function hudChirp(freq1, freq2, dur) {
+    try {
+      if ($("voiceSel") && $("voiceSel").value === "mute") return;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      var osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq1 || 880, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq2 || 1320, audioCtx.currentTime + (dur || 0.045));
+      gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + (dur || 0.045));
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + (dur || 0.045));
+    } catch (e) {}
+  }
+
+  /* Live Top HUD Tactical Clock */
+  function tickClock() {
+    var now = new Date();
+    var hh = String(now.getHours()).padStart(2, "0");
+    var mm = String(now.getMinutes()).padStart(2, "0");
+    var ss = String(now.getSeconds()).padStart(2, "0");
+    $("hudClock").textContent = "SYS " + hh + ":" + mm + ":" + ss;
+  }
+  tickClock(); setInterval(tickClock, 1000);
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function toast(msg, err) {
+    var t = $("toast"); t.textContent = msg;
+    t.className = "show" + (err ? " err" : "");
+    clearTimeout(t._h);
+    t._h = setTimeout(function() { t.className = err ? "err" : ""; }, 2400);
+  }
+  var oledAuto = localStorage.getItem("friday_oled_auto") !== "0";
+  var wakeArmed = localStorage.getItem("friday_wake_armed") !== "0";
+  var aiSleeping = localStorage.getItem("friday_ai_sleeping") === "1";
+  var lastActivity = Date.now();
+  var oledActive = false;
+  var DAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+  var MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+
+  function setOrb(state, label, sub) {
+    var effState = (!state && aiSleeping) ? "sleeping" : (state || "");
+    orbState = state || "idle";
+    $("orb").className = "orb-wrap " + effState;
+    if (label) $("orbState").textContent = label;
+    if (sub !== undefined) $("orbSub").textContent = sub;
+    var isSpk = (state === "speaking");
+    if ($("interruptBtn")) $("interruptBtn").classList.toggle("show", isSpk);
+    if ($("muteReplyBtn")) $("muteReplyBtn").classList.toggle("show", isSpk && !inConv);
+    if ($("endChatBtn")) $("endChatBtn").classList.toggle("show", inConv && !aiSleeping);
+  }
+
+  function idleLabel() {
+    if (aiSleeping) return "AI ASLEEP · MIC OFF";
+    return wakeArmed ? 'SAY "FRIDAY" OR TAP' : "TAP ORB TO SPEAK";
+  }
+
+  function idleSub() {
+    if (aiSleeping) return "Zero background listening · Tap WAKE AI or Orb";
+    return "Hands-Free Voice Armed · Speak or Tap to Interrupt";
+  }
+
+  function syncAiSleepState() {
+    if (hasNative && FridayNative.setAiSleeping) {
+      try { FridayNative.setAiSleeping(aiSleeping); } catch (e) {}
+    }
+    var sb = $("aiSleepBtn");
+    if (sb) {
+      sb.innerHTML = aiSleeping ? "&#9728; WAKE FRIDAY AI" : "&#9790; AI SLEEP";
+      sb.classList.toggle("asleep", aiSleeping);
+    }
+    if (aiSleeping) {
+      inConv = false;
+      recording = false; busy = false; micLevel = 0;
+      webAudio.pause();
+      setOrb("", idleLabel(), idleSub());
+    } else if (!recording && !busy && orbState === "idle") {
+      setOrb("", idleLabel(), idleSub());
+    }
+  }
+
+  function syncWakeState() {
+    if (hasNative && FridayNative.setWakeEnabled) {
+      try { FridayNative.setWakeEnabled(wakeArmed); } catch (e) {}
+    }
+    $("wakeStatus").textContent = aiSleeping ? "AI SLEEPING (MIC OFF)" : (wakeArmed ? "ARMED · HANDS-FREE" : "PAUSED (TAP ONLY)");
+    $("wakeStatus").style.color = (!aiSleeping && wakeArmed) ? "var(--green)" : "var(--gold)";
+    $("wakeToggleBtn").textContent = wakeArmed ? 'PAUSE "FRIDAY" WAKE' : 'ARM "FRIDAY" WAKE';
+    $("oledWakeDot").style.background = (!aiSleeping && wakeArmed) ? "var(--green)" : "var(--gold)";
+    $("oledWakeTxt").textContent = aiSleeping ? "AI ASLEEP (MIC OFF)" : (wakeArmed ? 'SAY "FRIDAY" TO WAKE' : "VOICE WAKE PAUSED");
+    if (!recording && !busy && orbState === "idle") {
+      setOrb("", idleLabel(), idleSub());
+    }
+  }
+  syncAiSleepState();
+  syncWakeState();
+
+  $("aiSleepBtn").addEventListener("click", function() {
+    aiSleeping = !aiSleeping;
+    localStorage.setItem("friday_ai_sleeping", aiSleeping ? "1" : "0");
+    if (hasNative && FridayNative.vibrate) FridayNative.vibrate(14);
+    hudChirp(aiSleeping ? 980 : 620, aiSleeping ? 520 : 1240, 0.05);
+    syncAiSleepState();
+    syncWakeState();
+    toast(aiSleeping ? "FRIDAY AI asleep — mic completely OFF" : "FRIDAY AI awake & ready!");
+  });
+  $("wakeToggleBtn").addEventListener("click", function() {
+    wakeArmed = !wakeArmed;
+    localStorage.setItem("friday_wake_armed", wakeArmed ? "1" : "0");
+    syncWakeState();
+    toast(wakeArmed ? 'Hands-free "FRIDAY" wake ON' : 'Hands-free wake PAUSED');
+  });
+
+  var oledIgnoreWakeUntil = 0;
+  var bioLockOn = localStorage.getItem("friday_bio_lock") !== "0";
+  var bioVisualState = "armed";
+  var bioResetTimer = null;
+  var bioFails = parseInt(localStorage.getItem("friday_bio_fails") || "0", 10) || 0;
+  var bioLastUnlock = localStorage.getItem("friday_bio_last") || "READY";
+
+  function isBioLocked() {
+    if (!bioLockOn) return false;
+    if (hasNative && FridayNative.hasFingerprint) {
+      try { return !!FridayNative.hasFingerprint(); } catch (e) {}
+    }
+    return false;
+  }
+
+  function setBioVisual(state) {
+    bioVisualState = state || "armed";
+    var sc = $("oledBioScanner");
+    if (sc) {
+      sc.className = "bio-scanner" + (bioVisualState !== "armed" ? (" " + bioVisualState) : "");
+    }
+    var tag = document.querySelector(".oled-tag");
+    if (tag) {
+      if (bioVisualState === "ok") { tag.textContent = "IDENTITY // VERIFIED"; tag.style.color = "var(--green)"; }
+      else if (bioVisualState === "err") { tag.textContent = "SECURITY // BREACH ALERT"; tag.style.color = "var(--red)"; }
+      else if (bioVisualState === "help" || bioVisualState === "lockout") { tag.textContent = "SCANNER // REPOSITION"; tag.style.color = "var(--gold)"; }
+      else { tag.textContent = "ARC.CORE // ONLINE"; tag.style.color = "var(--c)"; }
+    }
+  }
+
+  function syncBioAuditUI() {
+    if ($("bioAuditStatus")) {
+      $("bioAuditStatus").textContent = bioLastUnlock + " · " + bioFails + " DENIED";
+      $("bioAuditStatus").style.color = bioFails > 0 ? "var(--gold)" : "var(--c)";
+    }
+  }
+
+  function syncBioLockUI() {
+    var enrolled = (hasNative && FridayNative.hasFingerprint) ? !!FridayNative.hasFingerprint() : false;
+    if (hasNative && FridayNative.setBioLockEnabled) {
+      try { FridayNative.setBioLockEnabled(bioLockOn); } catch (e) {}
+    }
+    if ($("bioLockStatus")) {
+      $("bioLockStatus").textContent = !enrolled ? "NO FINGERPRINT ENROLLED" : (bioLockOn ? "FINGERPRINT ARMED" : "OFF (TAP TO UNLOCK)");
+      $("bioLockStatus").style.color = (enrolled && bioLockOn) ? "var(--green)" : "var(--gold)";
+    }
+    var locked = enrolled && bioLockOn;
+    if ($("oledBioScanner")) $("oledBioScanner").style.display = locked ? "flex" : "none";
+    if ($("oledPinBtn")) {
+      $("oledPinBtn").style.display = locked ? "inline-flex" : "none";
+      $("oledPinBtn").classList.remove("attn");
+    }
+    if ($("oledHintTxt")) $("oledHintTxt").textContent = locked ? "TOUCH REAR FINGERPRINT SENSOR TO UNLOCK" : "TAP ANYWHERE TO OPEN FULL HUD";
+    if (locked && $("oledWakeTxt")) {
+      $("oledWakeTxt").textContent = "BIOMETRIC LOCK · TOUCH REAR SENSOR";
+      $("oledWakeDot").style.background = "var(--c)";
+      $("oledBioBar").style.borderColor = "rgba(0, 229, 255, 0.35)";
+      setBioVisual("armed");
+    }
+    syncBioAuditUI();
+  }
+  syncBioLockUI();
+
+  if ($("quickLockBtn")) {
+    $("quickLockBtn").addEventListener("click", function() {
+      hudChirp(640, 380, 0.05);
+      enterOledSaver();
+    });
+  }
+
+  if ($("bioToggleBtn")) {
+    $("bioToggleBtn").addEventListener("click", function() {
+      bioLockOn = !bioLockOn;
+      localStorage.setItem("friday_bio_lock", bioLockOn ? "1" : "0");
+      syncBioLockUI();
+      toast(bioLockOn ? "Stark Fingerprint Lock ON" : "Fingerprint Lock OFF (tap to wake)");
+    });
+  }
+
+  if ($("oledPinBtn")) {
+    $("oledPinBtn").addEventListener("click", function(e) {
+      e.stopPropagation();
+      if (hasNative && FridayNative.unlockWithDevicePin) FridayNative.unlockWithDevicePin();
+      else wakeOled(true);
+    });
+  }
+
+  window.onFridayBioStatus = function(kind, msg) {
+    if (!$("oledWakeTxt")) return;
+    if (bioResetTimer) { clearTimeout(bioResetTimer); bioResetTimer = null; }
+    $("oledWakeTxt").textContent = msg || "BIOMETRIC LOCK";
+    if (kind === "err") {
+      bioFails += 1;
+      localStorage.setItem("friday_bio_fails", String(bioFails));
+      syncBioAuditUI();
+      setBioVisual("err");
+      $("oledWakeDot").style.background = "var(--red)";
+      $("oledBioBar").style.borderColor = "var(--red)";
+      hudChirp(260, 140, 0.09);
+      bioResetTimer = setTimeout(function() {
+        if (oledActive && isBioLocked()) {
+          setBioVisual("armed");
+          $("oledWakeDot").style.background = "var(--c)";
+          $("oledBioBar").style.borderColor = "rgba(0, 229, 255, 0.35)";
+          $("oledWakeTxt").textContent = "BIOMETRIC LOCK · TOUCH REAR SENSOR";
+        }
+      }, 1800);
+    } else if (kind === "help") {
+      setBioVisual("help");
+      $("oledWakeDot").style.background = "var(--gold)";
+      $("oledBioBar").style.borderColor = "var(--gold)";
+      bioResetTimer = setTimeout(function() {
+        if (oledActive && isBioLocked()) {
+          setBioVisual("armed");
+          $("oledWakeDot").style.background = "var(--c)";
+          $("oledBioBar").style.borderColor = "rgba(0, 229, 255, 0.35)";
+          $("oledWakeTxt").textContent = "BIOMETRIC LOCK · TOUCH REAR SENSOR";
+        }
+      }, 1500);
+    } else if (kind === "lockout") {
+      setBioVisual("err");
+      $("oledWakeDot").style.background = "var(--gold)";
+      $("oledBioBar").style.borderColor = "var(--gold)";
+      if ($("oledPinBtn")) $("oledPinBtn").classList.add("attn");
+      hudChirp(220, 120, 0.12);
+    } else {
+      setBioVisual("armed");
+      $("oledWakeDot").style.background = "var(--c)";
+      $("oledBioBar").style.borderColor = "rgba(0, 229, 255, 0.35)";
+    }
+  };
+
+  window.onFridayBioUnlock = function(msg, method) {
+    if (bioResetTimer) { clearTimeout(bioResetTimer); bioResetTimer = null; }
+    var now = new Date();
+    var ts = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    bioLastUnlock = (method || "BIOMETRIC") + " · " + ts;
+    bioFails = 0;
+    localStorage.setItem("friday_bio_last", bioLastUnlock);
+    localStorage.setItem("friday_bio_fails", "0");
+    syncBioAuditUI();
+    setBioVisual("ok");
+    if ($("oledWakeTxt")) $("oledWakeTxt").textContent = msg || "BIOMETRIC VERIFIED · WELCOME, BOSS";
+    if ($("oledWakeDot")) $("oledWakeDot").style.background = "var(--green)";
+    if ($("oledBioBar")) $("oledBioBar").style.borderColor = "var(--green)";
+    // Ascending futuristic Stark biometric unlock triad
+    hudChirp(660, 990, 0.055);
+    setTimeout(function() { hudChirp(990, 1560, 0.075); }, 75);
+    setTimeout(function() {
+      $("oledSaver").classList.add("unlocking");
+      setTimeout(function() {
+        wakeOled(true);
+        setBioVisual("armed");
+        toast("Biometric Verified · Welcome, Boss");
+      }, 340);
+    }, 140);
+  };
+
+  function wakeOled(force) {
+    if (!force && Date.now() < oledIgnoreWakeUntil) return;
+    if (!force && oledActive && isBioLocked()) {
+      window.onFridayBioStatus("help", "TOUCH REAR FINGERPRINT SENSOR");
+      return;
+    }
+    lastActivity = Date.now();
+    if (oledActive) {
+      oledActive = false;
+      $("oledSaver").className = "";
+      if (hasNative && FridayNative.onSleepHubState) {
+        try { FridayNative.onSleepHubState(false); } catch (e) {}
+      }
+    }
+  }
+  window.wakeFridaySleep = function() { wakeOled(true); };
+  ["pointerdown", "touchstart"].forEach(function(ev) {
+    document.addEventListener(ev, function() { wakeOled(false); }, { passive: true });
+  });
+
+  function updateOledText() {
+    var now = new Date();
+    var hh = String(now.getHours()).padStart(2, "0");
+    var mm = String(now.getMinutes()).padStart(2, "0");
+    var ss = String(now.getSeconds()).padStart(2, "0");
+    $("oledTime").textContent = hh + ":" + mm;
+    $("oledSec").textContent = ss;
+    $("oledDate").textContent = DAYS[now.getDay()] + " · " + MONTHS[now.getMonth()] + " " + String(now.getDate()).padStart(2, "0");
+    $("oledBat").textContent = "J6 " + lastJ6Bat;
+  }
+
+  /* Stationary Dead-Center Mark-85 Holographic Arc Reactor Standby Hub */
+  var ocv = $("oledCanvas"), octx = ocv.getContext("2d"), oledPhase = 0, lastOledTs = 0;
+  function drawOledStandby(ts) {
+    requestAnimationFrame(drawOledStandby);
+    if (!oledActive || document.hidden) return;
+    if (ts && (ts - lastOledTs) < 32) return;
+    lastOledTs = ts || 0;
+    var speedMult = (bioVisualState === "ok") ? 3.8 : ((bioVisualState === "err") ? 2.4 : 1.0);
+    oledPhase += 0.026 * speedMult;
+    var priCol = (bioVisualState === "ok") ? "#00ffa3"
+               : (bioVisualState === "err") ? "#ff2e55"
+               : (bioVisualState === "help" || bioVisualState === "lockout") ? "#ffb300"
+               : "#00e5ff";
+    var secCol = (bioVisualState === "ok") ? "#00e5ff"
+               : (bioVisualState === "err") ? "#ff6b81"
+               : "#ffb300";
+
+    var now = new Date();
+    var secExact = now.getSeconds() + now.getMilliseconds() / 1000;
+    var w = ocv.width, h = ocv.height, cx = w / 2, cy = h / 2;
+    octx.clearRect(0, 0, w, h);
+
+    // 1. Iconic 10-Coil Heavy Stark Chest Arc Reactor Bezel Ring
+    octx.save();
+    octx.translate(cx, cy);
+    for (var c = 0; c < 10; c++) {
+      var ca0 = (c / 10) * Math.PI * 2 + 0.045;
+      var ca1 = ((c + 1) / 10) * Math.PI * 2 - 0.045;
+      octx.strokeStyle = priCol;
+      octx.globalAlpha = (bioVisualState === "armed" ? 0.28 : 0.65) + 0.14 * Math.sin(oledPhase * 2 + c);
+      octx.lineWidth = 10;
+      octx.beginPath();
+      octx.arc(0, 0, 276, ca0, ca1);
+      octx.stroke();
+    }
+    octx.restore();
+
+    // 2. 60-Tick Precision Chronometer Bezel + Solar-Gold Comet Head
+    for (var i = 0; i < 60; i++) {
+      var a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+      var lit = i <= now.getSeconds();
+      var major = (i % 5 === 0);
+      var r1 = major ? 242 : 249, r2 = 260;
+      octx.strokeStyle = (i === now.getSeconds()) ? secCol : (lit ? priCol : "#112f48");
+      octx.globalAlpha = (i === now.getSeconds()) ? 1.0 : (lit ? 0.78 : 0.35);
+      octx.lineWidth = major ? 3.5 : 2;
+      octx.beginPath();
+      octx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      octx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+      octx.stroke();
+    }
+
+    var cometAng = (secExact / 60) * Math.PI * 2 - Math.PI / 2;
+    octx.fillStyle = secCol;
+    octx.globalAlpha = 0.98;
+    octx.beginPath();
+    octx.arc(cx + Math.cos(cometAng) * 252, cy + Math.sin(cometAng) * 252, 5.2, 0, Math.PI * 2);
+    octx.fill();
+
+    // 3. Dual Counter-Rotating Stark Containment Plasma Rings
+    octx.save();
+    octx.translate(cx, cy);
+    octx.rotate(oledPhase * 0.55);
+    octx.strokeStyle = priCol;
+    octx.globalAlpha = bioVisualState === "armed" ? 0.55 : 0.88;
+    octx.lineWidth = 2.8;
+    octx.setLineDash([62, 26, 16, 26]);
+    octx.beginPath(); octx.arc(0, 0, 224, 0, Math.PI * 2); octx.stroke();
+    octx.restore();
+
+    octx.save();
+    octx.translate(cx, cy);
+    octx.rotate(-oledPhase * 0.85);
+    octx.strokeStyle = secCol;
+    octx.globalAlpha = 0.48;
+    octx.lineWidth = 2.2;
+    octx.setLineDash([28, 42, 10, 42]);
+    octx.beginPath(); octx.arc(0, 0, 204, 0, Math.PI * 2); octx.stroke();
+    octx.restore();
+
+    // 4. Inner Geometric Octagon Frame
+    octx.save();
+    octx.translate(cx, cy);
+    octx.rotate(-oledPhase * 0.2);
+    octx.strokeStyle = priCol;
+    octx.globalAlpha = bioVisualState === "armed" ? 0.22 : 0.55;
+    octx.lineWidth = 1.5;
+    octx.beginPath();
+    for (var p = 0; p <= 8; p++) {
+      var pa = (p / 8) * Math.PI * 2;
+      var px = Math.cos(pa) * 188, py = Math.sin(pa) * 188;
+      if (p === 0) octx.moveTo(px, py); else octx.lineTo(px, py);
+    }
+    octx.stroke();
+    octx.restore();
+
+    // 5. 36-Blade Voice-Reactive Inner Harmonic Halo
+    var blades = 36, rBase = 156;
+    for (var b = 0; b < blades; b++) {
+      var ba = (b / blades) * Math.PI * 2 + oledPhase * 0.25;
+      var amp = 5 + micLevel * 26 * (0.5 + 0.5 * Math.sin(oledPhase * 6 + b));
+      octx.strokeStyle = (bioVisualState !== "armed") ? priCol : (micLevel > 0.12 ? "#00ffa3" : ((b % 3 === 0) ? "#ffb300" : "#00e5ff"));
+      octx.globalAlpha = (bioVisualState !== "armed" || micLevel > 0.12) ? 0.78 : 0.38;
+      octx.lineWidth = 2.4;
+      octx.beginPath();
+      octx.moveTo(cx + Math.cos(ba) * rBase, cy + Math.sin(ba) * rBase);
+      octx.lineTo(cx + Math.cos(ba) * (rBase + amp), cy + Math.sin(ba) * (rBase + amp));
+      octx.stroke();
+    }
+  }
+  drawOledStandby();
+
+  function enterOledSaver(force) {
+    if (!force && (recording || busy)) return;
+    oledIgnoreWakeUntil = Date.now() + 1400;
+    oledActive = true;
+    updateOledText();
+    syncBioLockUI();
+    $("oledSaver").className = "show";
+    if (hasNative && FridayNative.onSleepHubState) {
+      try { FridayNative.onSleepHubState(true); } catch (e) {}
+    }
+  }
+  window.enterFridaySleep = enterOledSaver;
+  setInterval(function() {
+    if (oledActive) updateOledText();
+    else if (oledAuto && (Date.now() - lastActivity) > 180000) enterOledSaver();
+  }, 1000);
+
+  // 60-second ±3px subtle pixel shift when active
+  var shifts = [[0,0],[2,1],[3,-1],[1,-2],[-2,-1],[-3,1],[-1,2]], sIdx = 0;
+  setInterval(function() {
+    sIdx = (sIdx + 1) % shifts.length;
+    $("app").style.transform = "translate(" + shifts[sIdx][0] + "px," + shifts[sIdx][1] + "px)";
+  }, 60000);
+
+  function syncOledLabel() {
+    $("oledStatus").textContent = oledAuto ? "SHIFT + 3M AMBIENT" : "SHIFT ONLY (SAVER OFF)";
+  }
+  syncOledLabel();
+  $("oledToggleBtn").addEventListener("click", function() {
+    oledAuto = !oledAuto;
+    localStorage.setItem("friday_oled_auto", oledAuto ? "1" : "0");
+    syncOledLabel();
+    toast(oledAuto ? "OLED 3m screensaver ON" : "OLED 3m screensaver OFF");
+  });
+  $("oledNowBtn").addEventListener("click", function(ev) { ev.stopPropagation(); setTimeout(enterOledSaver, 80); });
+
+  /* === J6 PHONE BATTERY DISPLAY === */
+  function pollPhoneBattery() {
+    if (hasNative && FridayNative.getBatteryInfo) {
+      try {
+        var b = JSON.parse(FridayNative.getBatteryInfo());
+        var txt = (b.charging ? "\u26A1" : "") + b.pct + "%";
+        lastJ6Bat = txt;
+        var el = $("j6Bat");
+        el.textContent = "J6 " + txt;
+        el.className = "pill bat" + (b.pct <= 20 ? " low" : (b.pct <= 40 ? " mid" : ""));
+        $("cJ6Bat").textContent = b.pct + "%" + (b.charging ? " (Charging)" : " (Battery)");
+        return;
+      } catch (e) {}
+    }
+    if (navigator.getBattery) {
+      navigator.getBattery().then(function(b) {
+        var pct = Math.round(b.level * 100);
+        var txt = (b.charging ? "\u26A1" : "") + pct + "%";
+        lastJ6Bat = txt;
+        $("j6Bat").textContent = "J6 " + txt;
+        $("cJ6Bat").textContent = pct + "%";
+      }).catch(function(){});
+    }
+  }
+  pollPhoneBattery(); setInterval(pollPhoneBattery, 15000);
+
+  /* === J6 PHONE INTERNAL STORAGE DISPLAY === */
+  function pollPhoneStorage() {
+    if (hasNative && FridayNative.getStorageInfo) {
+      try {
+        var st = JSON.parse(FridayNative.getStorageInfo());
+        if (st && st.total_gb > 0) {
+          $("cJ6Stor").textContent = st.used_gb + " / " + st.total_gb + " GB (" + st.pct + "%) · " + st.free_gb + "G Free";
+          $("cJ6Stor").style.color = st.pct >= 88 ? "var(--red)" : (st.pct >= 72 ? "var(--gold)" : "var(--c)");
+          $("j6StorBar").style.width = Math.min(100, st.pct) + "%";
+        }
+      } catch (e) {}
+    }
+  }
+  pollPhoneStorage(); setInterval(pollPhoneStorage, 30000);
+
+  /* === MARK-85 MULTI-LAYER HOLOGRAPHIC ARC REACTOR === */
+  var cv = $("orbCanvas"), ctx = cv.getContext("2d"), phase = 0, lastOrbTs = 0;
+  function drawOrb(ts) {
+    requestAnimationFrame(drawOrb);
+    if (oledActive || kbOpen || document.hidden || (typeof curPage === "number" && curPage !== 0)) return;
+    var isIdle = (orbState === "idle" || !orbState);
+    if (isIdle && ts && (ts - lastOrbTs) < 32) return;
+    lastOrbTs = ts || 0;
+    phase += (orbState === "thinking" ? 0.075 : (orbState === "listening" ? 0.05 : (orbState === "speaking" ? 0.045 : 0.032)));
+    var w = cv.width, h = cv.height, cx = w / 2, cy = h / 2;
+    ctx.clearRect(0, 0, w, h);
+
+    var mainCol = orbState === "listening" ? "#ff2e55" : (orbState === "thinking" ? "#ffb300" : (orbState === "speaking" ? "#00ffa3" : "#00e5ff"));
+    var secCol  = orbState === "listening" ? "#ffb300" : (orbState === "thinking" ? "#00e5ff" : (orbState === "speaking" ? "#00e5ff" : "#ffb300"));
+
+    // 1. Outer precision degree compass ring (60 ticks)
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(phase * 0.12);
+    for (var t = 0; t < 60; t++) {
+      var ang = (t / 60) * Math.PI * 2;
+      var major = (t % 5 === 0);
+      var r1 = major ? 154 : 158, r2 = 163;
+      ctx.strokeStyle = major ? mainCol : "#1e4b6e";
+      ctx.globalAlpha = major ? 0.65 : 0.35;
+      ctx.lineWidth = major ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * r1, Math.sin(ang) * r1);
+      ctx.lineTo(Math.cos(ang) * r2, Math.sin(ang) * r2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 2. Counter-rotating Stark containment arcs
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-phase * 0.55);
+    ctx.strokeStyle = mainCol;
+    ctx.globalAlpha = 0.6;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([54, 24, 14, 24]);
+    ctx.beginPath(); ctx.arc(0, 0, 143, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // 3. Secondary golden/cyan telemetry arc + orbiting nodes
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(phase * 0.85);
+    ctx.strokeStyle = secCol;
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([28, 38, 8, 38]);
+    ctx.beginPath(); ctx.arc(0, 0, 128, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = secCol;
+    ctx.globalAlpha = 0.95;
+    for (var n = 0; n < 3; n++) {
+      var na = (n / 3) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(na) * 128, Math.sin(na) * 128, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 4. Radial 44-blade harmonic audio/neural spectrum
+    var bars = 44, rIn = 84;
+    ctx.lineCap = "round";
+    for (var i = 0; i < bars; i++) {
+      var a = (i / bars) * Math.PI * 2 + phase * 0.22;
+      var wave = orbState === "listening"
+        ? (8 + micLevel * 34 * (0.45 + 0.55 * Math.abs(Math.sin(phase * 5.2 + i * 0.75))))
+        : (orbState === "speaking"
+          ? (8 + 22 * Math.abs(Math.sin(phase * 4.6 + i * 0.55) * Math.cos(phase * 2.1 - i * 0.3)))
+          : (orbState === "thinking"
+            ? (6 + 16 * (0.5 + 0.5 * Math.sin(phase * 6.5 - i * 0.45)))
+            : (4 + 6 * (0.5 + 0.5 * Math.sin(phase * 2.2 + i * 0.35)))));
+      ctx.strokeStyle = (i % 4 === 0) ? secCol : mainCol;
+      ctx.lineWidth = (i % 4 === 0) ? 3.2 : 2.5;
+      ctx.globalAlpha = 0.88;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+      ctx.lineTo(cx + Math.cos(a) * (rIn + wave), cy + Math.sin(a) * (rIn + wave));
+      ctx.stroke();
+    }
+
+    // 5. Inner reactor geometric triangle-hex lattice ring
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-phase * 0.35);
+    ctx.strokeStyle = mainCol;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (var k = 0; k <= 6; k++) {
+      var ha = (k / 6) * Math.PI * 2;
+      var hx = Math.cos(ha) * 74, hy = Math.sin(ha) * 74;
+      if (k === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  drawOrb();
+
+  function nowShort() {
+    var d = new Date();
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  function addMsg(role, text, tools) {
+    var div = document.createElement("div");
+    div.className = "msg " + (role === "user" ? "user" : "ai");
+    var html = '<div class="who"><span>' + (role === "user" ? "YOU" : "FRIDAY") + '</span><i>' + nowShort() + '</i></div>';
+    if (tools && tools.length) {
+      html += '<div class="tools-row">';
+      for (var i = 0; i < tools.length; i++) {
+        var t = tools[i];
+        var cls = "tchip" + (t.tool === "send_file_to_telegram" ? " tg" : "") + (!t.ok ? " err" : "");
+        html += '<span class="' + cls + '">' + esc(t.tool) + ': ' + esc(t.summary || "") + '</span>';
+      }
+      html += '</div>';
+    }
+    html += '<div>' + esc(text).replace(/\n/g, "<br>") + '</div>';
+    div.innerHTML = html;
+    var feed = $("feed"); feed.appendChild(div); feed.scrollTop = feed.scrollHeight;
+  }
+
+  function playReplyAudio(audioUrl, awaitFollowup) {
+    if (!audioUrl) {
+      if (awaitFollowup && !aiSleeping && hasNative && FridayNative.startRecording) {
+        inConv = true;
+        recording = true;
+        setOrb("listening", "LISTENING...", "Conversation active · speak next or say 'that's all'");
+        FridayNative.startRecording(location.origin + "/api/voice");
+      } else {
+        inConv = false;
+        setOrb("", idleLabel(), idleSub());
+      }
+      return;
+    }
+    var fullUrl = location.origin + audioUrl;
+    inConv = !!awaitFollowup && !aiSleeping;
+    setOrb("speaking", "SPEAKING...", inConv ? "Mic stays on after reply · tap to interrupt" : "Tap orb to interrupt");
+    if (hasNative && FridayNative.playAudioWithFollowup) {
+      FridayNative.playAudioWithFollowup(fullUrl, !!inConv);
+    } else if (hasNative && FridayNative.playAudio) {
+      FridayNative.playAudio(fullUrl);
+    } else {
+      webAudio.src = fullUrl;
+      webAudio.onended = function() { inConv = false; setOrb("", idleLabel(), idleSub()); };
+      webAudio.onerror = function() { inConv = false; setOrb("", idleLabel(), idleSub()); };
+      webAudio.play().catch(function() { inConv = false; setOrb("", idleLabel(), idleSub()); });
+    }
+  }
+
+  /* === HORIZONTAL SWIPE NAVIGATION + LIVE GLIDER RAIL (4 SECTORS) === */
+  var PAGES = ["voice", "vision", "files", "config"];
+  var PAGE_NAMES = ["CORE", "VISION", "VAULT", "SYS"];
+  var curPage = 0;
+
+  function goToPage(idx, withHaptic) {
+    idx = Math.max(0, Math.min(PAGES.length - 1, idx));
+    var changed = idx !== curPage;
+    curPage = idx;
+    if (changed && window.hideStarkKeyboard) window.hideStarkKeyboard();
+    var track = $("pagerTrack"), glider = $("railGlider");
+    track.classList.remove("dragging");
+    glider.classList.remove("dragging");
+    track.style.transform = "translate3d(" + (-curPage * 25) + "%, 0, 0)";
+    glider.style.transform = "translate3d(" + (curPage * 100) + "%, 0, 0)";
+    document.querySelectorAll(".pdot").forEach(function(d, i) { d.classList.toggle("active", i === curPage); });
+    document.querySelectorAll(".rlbl").forEach(function(l, i) { l.classList.toggle("active", i === curPage); });
+    $("pageLabel").textContent = PAGE_NAMES[curPage];
+    if (changed && withHaptic) {
+      if (hasNative && FridayNative.vibrate) FridayNative.vibrate(8);
+      hudChirp(740, 1080, 0.035);
+    }
+    var v = PAGES[curPage];
+    if (v === "files" && !$("flist").children.length) loadDir("");
+    if (v === "config") { loadModels(); pollStatus(); pollPhoneBattery(); pollPhoneStorage(); }
+  }
+
+  function switchTab(v) {
+    var idx = PAGES.indexOf(v);
+    if (idx >= 0) goToPage(idx, true);
+  }
+
+  (function initSwipe() {
+    var wrap = $("pagerWrap"), track = $("pagerTrack"), glider = $("railGlider");
+    var sx = 0, sy = 0, dx = 0, axis = "", active = false, tStart = 0;
+    wrap.addEventListener("touchstart", function(e) {
+      if (e.touches.length !== 1 || oledActive || $("modal").classList.contains("show")) return;
+      if (e.target.closest && e.target.closest(".chips, select")) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; axis = ""; active = true; tStart = Date.now();
+    }, { passive: true });
+
+    wrap.addEventListener("touchmove", function(e) {
+      if (!active || e.touches.length !== 1) return;
+      var cx = e.touches[0].clientX - sx;
+      var cy = e.touches[0].clientY - sy;
+      if (!axis) {
+        if (Math.abs(cx) < 10 && Math.abs(cy) < 10) return;
+        axis = Math.abs(cx) > Math.abs(cy) * 1.15 ? "x" : "y";
+        if (axis === "x") { track.classList.add("dragging"); glider.classList.add("dragging"); }
+      }
+      if (axis !== "x") return;
+      dx = cx;
+      if ((curPage === 0 && dx > 0) || (curPage === PAGES.length - 1 && dx < 0)) dx *= 0.25;
+      var w = wrap.clientWidth || 360;
+      var pct = (-curPage * 25) + (dx / w) * 25;
+      var gPct = (curPage * 100) - (dx / w) * 100;
+      track.style.transform = "translate3d(" + pct.toFixed(3) + "%, 0, 0)";
+      glider.style.transform = "translate3d(" + gPct.toFixed(2) + "%, 0, 0)";
+    }, { passive: true });
+
+    function finishSwipe() {
+      if (!active) return;
+      active = false;
+      if (axis !== "x") return;
+      var w = wrap.clientWidth || 360;
+      var dt = Math.max(1, Date.now() - tStart);
+      var vel = Math.abs(dx) / dt;
+      if (dx < -w * 0.18 || (dx < -35 && vel > 0.35)) goToPage(curPage + 1, true);
+      else if (dx > w * 0.18 || (dx > 35 && vel > 0.35)) goToPage(curPage - 1, true);
+      else goToPage(curPage, false);
+    }
+    wrap.addEventListener("touchend", finishSwipe, { passive: true });
+    wrap.addEventListener("touchcancel", finishSwipe, { passive: true });
+  })();
+
+  /* === NATIVE VOICE, HANDS-FREE WAKE, CONTINUOUS CHAT & BARGE-IN CALLBACKS === */
+  window.onFridayAudioDone = function() {
+    inConv = false;
+    if (!recording && !busy) setOrb("", idleLabel(), idleSub());
+  };
+  window.onFridayConvEnded = function() {
+    inConv = false; recording = false; busy = false; micLevel = 0;
+    setOrb("", idleLabel(), idleSub());
+    toast("Conversation paused — say FRIDAY or tap anytime");
+  };
+  window.onFridayMicLevel = function(lvl) { micLevel = lvl || 0; };
+  window.onFridayInterrupted = function() {
+    inConv = true;
+    toast("Interrupted FRIDAY — listening!");
+  };
+
+  window.onFridayWakeCandidate = function() {};
+  window.onFridayWakeChecking = function() {};
+  window.onFridayWakeIgnored = function() {
+    if (recording || busy) return;
+    micLevel = 0;
+    if (orbState !== "speaking") {
+      setOrb("", idleLabel(), idleSub());
+    }
+  };
+  window.onFridayWakeAck = function() {
+    inConv = true;
+    recording = false; busy = false;
+    wakeOled(true);
+    switchTab("voice");
+    hudChirp(880, 1480, 0.055);
+    setOrb("speaking", "YES, BOSS?", "Conversation live · Speak right after");
+  };
+  window.onFridayDirectListenStart = function() {
+    inConv = true;
+    wakeOled(true);
+    switchTab("voice");
+    recording = true; busy = false;
+    hudChirp(780, 1320, 0.045);
+    setOrb("listening", "LISTENING...", "Conversation live · say 'that's all' or tap END CHAT to stop");
+  };
+  window.onFridayAutoStop = function() {
+    recording = false; busy = true; micLevel = 0;
+    setOrb("thinking", "THINKING...", "RTX 3050 Ti processing...");
+  };
+  window.onFridayVoiceResult = function(jsonStr) {
+    recording = false; busy = false; micLevel = 0; wakeOled();
+    switchTab("voice");
+    try {
+      var d = JSON.parse(jsonStr);
+      if (d.ignored) { setOrb("", idleLabel(), idleSub()); return; }
+      if (d.transcript) addMsg("user", d.transcript);
+      if (!d.ok) {
+        if (inConv && !d.transcript) {
+          inConv = false;
+          setOrb("", idleLabel(), idleSub());
+          return;
+        }
+        inConv = false;
+        toast(d.error || "Voice error", true);
+        setOrb("", idleLabel(), idleSub());
+        return;
+      }
+      addMsg("ai", d.reply, d.tools);
+      $("orbSub").textContent = (d.model || "GPU") + " · STT " + (d.stt_ms || 0) + "ms · LLM " + (d.llm_ms || 0) + "ms";
+      playReplyAudio(d.audio_url, !!d.await_followup);
+      pollStatus();
+    } catch (e) { inConv = false; toast("Voice error", true); setOrb("", idleLabel(), idleSub()); }
+  };
+  window.onFridayVoiceError = function(msg) {
+    inConv = false; recording = false; busy = false; micLevel = 0;
+    toast(msg || "Mic error", true);
+    setOrb("", idleLabel(), idleSub());
+  };
+
+  window.onFridayPhotoPreview = function(dataUrl) {
+    wakeOled();
+    $("visImg").src = dataUrl; $("visImg").style.display = "block"; $("visEmpty").style.display = "none";
+    $("visBox").classList.add("scanning");
+    $("visOut").textContent = "Scanning optical capture on RTX 3050 Ti GPU...";
+    setOrb("thinking", "VISION GPU...", "Analyzing optical capture...");
+  };
+  window.onFridayVisionResult = function(jsonStr) {
+    busy = false; wakeOled();
+    $("visBox").classList.remove("scanning");
+    try {
+      var d = JSON.parse(jsonStr);
+      if (!d.ok) { $("visOut").textContent = d.error || d.reply || "Vision error"; toast(d.error || "Vision failed", true); setOrb("", idleLabel()); return; }
+      var langTag = (d.translated && d.lang) ? ("[" + d.lang + " Translation]\n") : "";
+      var txt = langTag + (d.reply || d.message || "Done.");
+      if (d.telegram && d.telegram.ok) txt += "\n\n[Sent photo + analysis to Telegram]";
+      else if (d.telegram && !d.telegram.ok) toast(d.telegram.error || "Telegram error", true);
+      $("visOut").textContent = txt + (d.vision_ms ? ("\n(" + (d.model || "GPU") + " · " + (d.vision_ms / 1000).toFixed(1) + "s)") : "");
+      if (d.reply) addMsg("ai", "[Vision" + (d.translated ? (" · " + d.lang) : "") + "] " + d.reply, [{tool: "camera_vision", ok: true, summary: (d.translated ? (d.lang + " · ") : "") + (d.model || "GPU")}]);
+      pollStatus();
+      if (d.audio_url) playReplyAudio(d.audio_url); else { toast(d.message || "Vision done!"); setOrb("", idleLabel()); }
+    } catch (e) { $("visOut").textContent = "Vision error"; setOrb("", "TAP ORB TO SPEAK"); }
+  };
+  window.onFridayVisionError = function(msg) {
+    busy = false; $("visBox").classList.remove("scanning");
+    $("visOut").textContent = msg || "Camera error"; toast(msg || "Camera error", true); setOrb("", "TAP ORB TO SPEAK");
+  };
+
+  function captureVision(mode, promptText) {
+    if (!hasNative || !FridayNative.capturePhoto) { toast("Open native FRIDAY app for camera", true); return; }
+    if (busy) return;
+    hudChirp(880, 1420, 0.045);
+    busy = true; switchTab("vision");
+    var q = (promptText || $("visPrompt").value || "").trim();
+    var lang = $("visLangSel") ? $("visLangSel").value : "English";
+    var url = location.origin + (mode === "tg_only"
+      ? "/api/vision/telegram?caption=" + encodeURIComponent(q || "FRIDAY // Camera Capture")
+      : "/api/vision?send_tg=" + (mode === "both" ? "1" : "0") + "&lang=" + encodeURIComponent(lang) + "&prompt=" + encodeURIComponent(q));
+    FridayNative.capturePhoto(url);
+  }
+  $("quickCamBtn").addEventListener("click", function() {
+    if (hasNative && FridayNative.startLiveVision) {
+      hudChirp(880, 1480, 0.05);
+      FridayNative.startLiveVision("");
+    } else {
+      captureVision("analyze", "");
+    }
+  });
+  $("quickVaultBtn").addEventListener("click", function() { switchTab("files"); });
+  if ($("vLiveBtn")) {
+    $("vLiveBtn").addEventListener("click", function() {
+      if (!hasNative || !FridayNative.startLiveVision) {
+        toast("Open native FRIDAY app for Live AI Camera HUD", true);
+        return;
+      }
+      hudChirp(880, 1520, 0.055);
+      var target = ($("visPrompt") ? $("visPrompt").value : "").trim();
+      FridayNative.startLiveVision(target);
+    });
+  }
+  $("vDescBtn").addEventListener("click", function() { captureVision("analyze", ""); });
+  $("vOcrBtn").addEventListener("click", function() { captureVision("analyze", "Read all visible text in this image accurately and clearly."); });
+  $("vBothBtn").addEventListener("click", function() { captureVision("both", ""); });
+  $("vTgOnlyBtn").addEventListener("click", function() { captureVision("tg_only", ""); });
+
+  function triggerInterruptAndListen() {
+    if (aiSleeping) {
+      aiSleeping = false;
+      localStorage.setItem("friday_ai_sleeping", "0");
+      syncAiSleepState();
+      syncWakeState();
+    }
+    webAudio.pause();
+    if (hasNative && FridayNative.interruptAndListen) {
+      recording = true; busy = false;
+      setOrb("listening", "INTERRUPTED · SPEAK", "Go ahead, Boss · listening now");
+      FridayNative.interruptAndListen();
+    } else {
+      if (hasNative && FridayNative.stopAudio) FridayNative.stopAudio();
+      if (hasNative && FridayNative.startRecording) {
+        recording = true; busy = false;
+        setOrb("listening", "LISTENING...", "Go ahead, Boss");
+        FridayNative.startRecording(location.origin + "/api/voice");
+      } else {
+        setOrb("", idleLabel(), idleSub());
+      }
+    }
+  }
+
+  $("interruptBtn").addEventListener("click", function(e) {
+    e.stopPropagation();
+    if (hasNative && FridayNative.vibrate) FridayNative.vibrate(18);
+    hudChirp(980, 1480, 0.05);
+    triggerInterruptAndListen();
+  });
+
+  $("endChatBtn").addEventListener("click", function(e) {
+    e.stopPropagation();
+    inConv = false; recording = false; busy = false; micLevel = 0;
+    if (hasNative && FridayNative.endConversation) FridayNative.endConversation();
+    else if (hasNative && FridayNative.stopAudio) FridayNative.stopAudio();
+    webAudio.pause();
+    setOrb("", idleLabel(), idleSub());
+    toast("Conversation ended");
+  });
+
+  $("muteReplyBtn").addEventListener("click", function(e) {
+    e.stopPropagation();
+    inConv = false;
+    if (hasNative && FridayNative.stopAudio) FridayNative.stopAudio(); else webAudio.pause();
+    setOrb("", idleLabel(), idleSub());
+    toast("Audio muted");
+  });
+
+  $("orb").addEventListener("click", function() {
+    if (hasNative && FridayNative.vibrate) FridayNative.vibrate(15);
+    hudChirp(780, 1280, 0.05);
+    if (orbState === "speaking") {
+      triggerInterruptAndListen();
+      return;
+    }
+    if (aiSleeping) {
+      aiSleeping = false;
+      localStorage.setItem("friday_ai_sleeping", "0");
+      syncAiSleepState();
+      syncWakeState();
+    }
+    if (busy) return;
+    if (hasNative) {
+      if (!recording) { recording = true; setOrb("listening", "LISTENING...", "Speak now · tap again or pause when done"); FridayNative.startRecording(location.origin + "/api/voice"); }
+      else { recording = false; busy = true; micLevel = 0; setOrb("thinking", "THINKING...", "RTX 3050 Ti processing..."); FridayNative.stopRecording(); }
+    } else { toast("Type below or use FRIDAY Android app for mic", true); $("chatIn").focus(); }
+  });
+
+  function sendText(q) {
+    var text = (q || $("chatIn").value || "").trim();
+    if (!text || busy) return;
+    hudChirp(680, 1180, 0.04);
+    $("chatIn").value = ""; busy = true; addMsg("user", text);
+    setOrb("thinking", "THINKING...", "RTX 3050 Ti processing...");
+    fetch("/api/chat", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({text:text, speak:true}) })
+      .then(function(r){return r.json();})
+      .then(function(d){
+        busy = false;
+        if (!d.ok) { addMsg("ai", d.reply || d.error || "Error"); setOrb("", "TAP ORB TO SPEAK"); return; }
+        addMsg("ai", d.reply, d.tools);
+        $("orbSub").textContent = (d.model || "GPU") + " · " + (d.llm_ms || 0) + "ms";
+        playReplyAudio(d.audio_url, !!d.await_followup); pollStatus();
+      })
+      .catch(function(){ busy = false; toast("Laptop offline", true); setOrb("", "OFFLINE"); });
+  }
+  $("sendBtn").addEventListener("click", function(){ sendText(); });
+  $("chatIn").addEventListener("keydown", function(e){ if (e.key === "Enter") sendText(); });
+  document.querySelectorAll(".chip[data-q]").forEach(function(c){ c.addEventListener("click", function(){ sendText(c.getAttribute("data-q")); }); });
+
+  /* === VAULT (DOCS + IMAGES + MP4 / VIDEOS) === */
+  function renderFiles(items) {
+    var box = $("flist"); box.innerHTML = "";
+    if (!items || !items.length) { box.innerHTML = '<div style="padding:20px;text-align:center;color:var(--dim);font-size:11px;">No allowed files here (MP4, Videos, DOC, PDF, PPTX, XLS, JPG, PNG).</div>'; return; }
+    items.forEach(function(it) {
+      var ext = (it.ext || "").toLowerCase();
+      var row = document.createElement("div");
+      row.className = "fitem" + (ext ? (" ext-" + ext) : "");
+      var badge = it.is_dir ? '<div class="badge">DIR</div>' : '<div class="badge ' + esc(ext) + '">' + esc((ext || "FILE").toUpperCase()) + '</div>';
+      var sub = it.is_dir ? (it.free_gb ? it.free_gb + " GB free / " + it.total_gb + " GB" : it.path) : ((it.size_str || "") + " · " + (it.mtime || ""));
+      row.innerHTML = '<div class="fmeta">' + badge + '<div class="ftext"><div class="fname">' + esc(it.name) + '</div><div class="fsub">' + esc(sub) + '</div></div></div>' + (it.is_dir ? '' : '<button class="tg-btn">&#9992; TG</button>');
+      row.querySelector(".fmeta").addEventListener("click", function(){ if (it.is_dir) loadDir(it.path); else openPreview(it.path, it.name); });
+      var tg = row.querySelector(".tg-btn");
+      if (tg) tg.addEventListener("click", function(ev){ ev.stopPropagation(); sendTelegram(it.path, it.name); });
+      box.appendChild(row);
+    });
+  }
+  function loadDir(p) {
+    $("curPath").textContent = p || "Quick Places";
+    fetch("/api/files/list?path=" + encodeURIComponent(p || "")).then(function(r){return r.json();}).then(function(d){
+      if (!d.ok) { toast(d.error || "Error", true); return; }
+      curDir = d.path || ""; parentDir = d.parent || "";
+      $("curPath").textContent = curDir || "Quick Places"; renderFiles(d.items);
+    }).catch(function(){ toast("Offline", true); });
+  }
+  function searchFiles() {
+    var q = $("searchIn").value.trim(); if (!q) { loadDir(""); return; }
+    $("curPath").textContent = "Searching: " + q + "...";
+    fetch("/api/files/search?q=" + encodeURIComponent(q)).then(function(r){return r.json();}).then(function(d){
+      $("curPath").textContent = "Search '" + q + "' (" + (d.count || 0) + " matches)"; renderFiles(d.matches || []);
+    }).catch(function(){ toast("Search failed", true); });
+  }
+  $("searchBtn").addEventListener("click", searchFiles);
+  $("searchIn").addEventListener("keydown", function(e){ if (e.key === "Enter") searchFiles(); });
+  $("upBtn").addEventListener("click", function(){ loadDir(parentDir); });
+
+  function closeModalClean() {
+    var vid = $("vaultVid");
+    if (vid) { try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch (e) {} }
+    $("mBody").innerHTML = "";
+    $("mSendTg").style.display = "inline-block";
+    $("modal").className = "";
+  }
+
+  function openPreview(path, name) {
+    previewPath = path;
+    $("mTitle").textContent = name;
+    $("mSendTg").style.display = "inline-block";
+    $("mBody").textContent = "Loading...";
+    $("modal").className = "show";
+    fetch("/api/files/read?path=" + encodeURIComponent(path)).then(function(r){return r.json();}).then(function(d){
+      if (!d.ok) { $("mBody").textContent = d.error || "Error"; return; }
+      if (d.is_video && d.stream_url) {
+        $("mBody").innerHTML =
+          '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;height:100%;justify-content:center;">' +
+          '<video id="vaultVid" controls autoplay playsinline style="width:100%;max-height:74vh;background:#000;border:1px solid rgba(0,229,255,0.35);" src="' + esc(d.stream_url) + '"></video>' +
+          '<div style="font-size:10px;color:var(--dim);">' + esc(d.name) + ' · ' + esc(d.size_str || "") + ' · Read-Only Stream</div>' +
+          '</div>';
+      } else if (d.is_image && d.stream_url) {
+        $("mBody").innerHTML =
+          '<div style="display:flex;flex-direction:column;align-items:center;gap:8px;">' +
+          '<img style="max-width:100%;max-height:74vh;object-fit:contain;border:1px solid rgba(0,229,255,0.25);" src="' + esc(d.stream_url) + '" alt="' + esc(d.name) + '">' +
+          '<div style="font-size:10px;color:var(--dim);">' + esc(d.name) + ' · ' + esc(d.size_str || "") + '</div>' +
+          '</div>';
+      } else {
+        $("mBody").textContent = d.content || "[Empty]";
+      }
+    }).catch(function(){ $("mBody").textContent = "Failed to read file."; });
+  }
+  $("mClose").addEventListener("click", closeModalClean);
+  $("mSendTg").addEventListener("click", function(){ if (previewPath) sendTelegram(previewPath, $("mTitle").textContent); });
+  function sendTelegram(path, name) {
+    hudChirp(780, 1380, 0.05);
+    toast("Beaming " + name + " to Telegram...");
+    fetch("/api/telegram/send", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({path:path}) })
+      .then(function(r){return r.json();})
+      .then(function(d){ if (d.ok) toast("Sent " + name + " to Telegram!"); else toast(d.error || "Telegram error", true); })
+      .catch(function(){ toast("Upload failed", true); });
+  }
+
+  /* === STATUS, PING & TOKENS === */
+  function pingMesh() {
+    if (document.hidden) return;
+    var t0 = Date.now();
+    fetch("/api/ping", { cache: "no-store" }).then(function() {
+      var ms = Date.now() - t0; $("meshMs").textContent = ms + "ms";
+      $("meshMs").style.color = ms < 80 ? "#00ffa3" : (ms < 200 ? "#ffb300" : "#ff2e55");
+    }).catch(function() { $("meshMs").textContent = "DOWN"; $("meshMs").style.color = "#ff2e55"; });
+  }
+  pingMesh(); setInterval(pingMesh, 4000);
+
+  function fmtNum(n) { return (n || 0).toLocaleString(); }
+  function pollStatus() {
+    if (document.hidden) return;
+    fetch("/api/status", { cache: "no-store" }).then(function(r){return r.json();}).then(function(s){
+      $("dot").className = "dot"; $("cHost").textContent = s.hostname || "PC";
+      if (s.vision_model) currentVisionModel = s.vision_model;
+      if (s.cpu) {
+        var ct = s.cpu.temp_c;
+        if (ct != null) {
+          $("cpuBadge").textContent = "CPU " + ct + "\u00B0C";
+          $("cpuBadge").className = "pill cpu" + (ct >= 86 ? " hot" : (ct >= 75 ? " warm" : ""));
+          $("cCpu").textContent = (s.cpu.name || "CPU") + " · " + ct + "\u00B0C · " + (s.cpu.util_pct || 0) + "% Load";
+          $("cCpu").style.color = ct >= 86 ? "var(--red)" : (ct >= 75 ? "var(--gold)" : "var(--green)");
+          $("oledCpu").textContent = "CPU " + ct + "\u00B0C";
+        } else {
+          $("cpuBadge").textContent = "CPU " + (s.cpu.util_pct || 0) + "%";
+          $("cCpu").textContent = (s.cpu.name || "CPU") + " · " + (s.cpu.util_pct || 0) + "% Load";
+          $("oledCpu").textContent = "CPU " + (s.cpu.util_pct || 0) + "%";
+        }
+      }
+      if (s.gpu && s.gpu.available) {
+        var shortGpu = String(s.gpu.name || "GPU").replace("NVIDIA GeForce ", "");
+        $("gpuBadge").textContent = "GPU " + s.gpu.temp_c + "\u00B0C";
+        $("oledGpu").textContent = "GPU " + s.gpu.temp_c + "\u00B0C";
+        $("cGpu").textContent = shortGpu + " · " + s.gpu.temp_c + "\u00B0C · " + (s.gpu.vram_used_mb/1024).toFixed(1) + "/" + Math.round(s.gpu.vram_total_mb/1024) + "G";
+      }
+      if (s.tokens) {
+        var tk = s.tokens;
+        $("tTotal").textContent = fmtNum(tk.total);
+        $("tReqs").textContent = (tk.requests || 0) + " requests";
+        $("tTps").textContent = (tk.last_tps || 0).toFixed(1);
+        $("tPrompt").textContent = fmtNum(tk.prompt_total);
+        $("tLastP").textContent = "last: " + fmtNum(tk.last_prompt);
+        $("tOutput").textContent = fmtNum(tk.output_total);
+        $("tLastO").textContent = "last: " + fmtNum(tk.last_output);
+        var lim = tk.ctx_limit || 8192;
+        var pct = Math.min(100, Math.round(((tk.last_prompt || 0) / lim) * 100));
+        $("tCtxTxt").textContent = fmtNum(tk.last_prompt) + " / " + fmtNum(lim) + " (" + pct + "%)";
+        $("tCtxBar").style.width = pct + "%";
+      }
+      if (s.tv && s.tv.ip) {
+        $("tvStatus").textContent = (s.tv.name || "Samsung TV") + " (" + s.tv.ip + ")";
+        $("tvStatus").style.color = "var(--green)";
+      }
+      if (s.telegram_configured) {
+        $("tgStatus").textContent = "LINKED (" + s.telegram_chat_id + ")";
+        $("tgStatus").style.color = "var(--green)";
+        if (s.telegram_chat_id && $("tgChat").value !== s.telegram_chat_id) $("tgChat").value = s.telegram_chat_id;
+      } else if (s.telegram_has_token) {
+        var bname = s.telegram_bot_username ? ("@" + s.telegram_bot_username) : "BOT";
+        $("tgStatus").textContent = "TAP START ON " + bname;
+        $("tgStatus").style.color = "var(--gold)";
+      } else {
+        $("tgStatus").textContent = "NOT CONFIGURED";
+        $("tgStatus").style.color = "var(--gold)";
+      }
+      if (s.voice && document.activeElement !== $("voiceSel")) $("voiceSel").value = s.voice;
+    }).catch(function(){ $("dot").className = "dot off"; $("gpuBadge").textContent = "OFFLINE"; });
+  }
+  pollStatus(); setInterval(pollStatus, 5000);
+
+  function loadModels() {
+    fetch("/api/models").then(function(r){return r.json();}).then(function(d){
+      var s1 = $("modelSel"), s2 = $("vmodelSel"); s1.innerHTML = ""; s2.innerHTML = "";
+      (d.models || []).forEach(function(m) {
+        var o1 = document.createElement("option"); o1.value = m.name; o1.textContent = m.name + " (" + m.size_gb + " GB)";
+        if (m.name === d.current) o1.selected = true; s1.appendChild(o1);
+        var o2 = document.createElement("option"); o2.value = m.name; o2.textContent = m.name + " (" + m.size_gb + " GB)";
+        if (m.name === currentVisionModel) o2.selected = true; s2.appendChild(o2);
+      });
+    }).catch(function(){});
+  }
+
+  $("resetTokBtn").addEventListener("click", function() {
+    fetch("/api/tokens/reset", { method:"POST" }).then(function(){ toast("Token counter reset"); pollStatus(); });
+  });
+  $("testVoiceBtn").addEventListener("click", function() {
+    var vid = $("voiceSel").value;
+    if (vid === "mute") { toast("Pick a voice first!", true); return; }
+    toast("Synthesizing FRIDAY sample...");
+    fetch("/api/voice/preview", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ voice: vid }) })
+      .then(function(r){return r.json();})
+      .then(function(d){
+        if (d.ok && d.audio_url) { playReplyAudio(d.audio_url); toast("Playing " + vid); }
+        else toast(d.error || "Preview failed", true);
+      }).catch(function(){ toast("Preview error", true); });
+  });
+  $("saveModelBtn").addEventListener("click", function() {
+    fetch("/api/config", { method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ model: $("modelSel").value, vision_model: $("vmodelSel").value, voice: $("voiceSel").value })
+    }).then(function(){ toast("Saved models!"); pollStatus(); });
+  });
+  $("clearMemBtn").addEventListener("click", function() {
+    fetch("/api/clear", { method:"POST" }).then(function(){
+      $("feed").innerHTML = '<div class="msg ai"><div class="who"><span>FRIDAY</span><i>RESET</i></div>Memory cleared, Boss. Ready for a fresh start.</div>';
+      toast("Memory cleared");
+    });
+  });
+  $("tgDetectBtn").addEventListener("click", function() {
+    toast("Checking Telegram bot...");
+    fetch("/api/telegram/detect", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({telegram_bot_token: $("tgToken").value.trim()}) })
+      .then(function(r){return r.json();}).then(function(d){
+        if (d.ok) { $("tgChat").value = d.chat_id; toast("Linked @" + d.name + "!"); pollStatus(); }
+        else toast(d.error || "Not found", true);
+      });
+  });
+  $("tgSaveBtn").addEventListener("click", function() {
+    var payload = { telegram_chat_id: $("tgChat").value.trim() };
+    if ($("tgToken").value.trim()) payload.telegram_bot_token = $("tgToken").value.trim();
+    fetch("/api/config", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(payload) })
+      .then(function(r){return r.json();}).then(function(d){
+        if (!d.ok) { toast(d.error || "Invalid Chat ID", true); return; }
+        toast(d.telegram_configured ? "Telegram active!" : "Saved"); pollStatus();
+      });
+  });
+  document.querySelectorAll(".tv-act").forEach(function(b) {
+    b.addEventListener("click", function() {
+      var act = this.getAttribute("data-tv");
+      if (hasNative && FridayNative.vibrate) FridayNative.vibrate(14);
+      toast("TV -> " + act.toUpperCase() + "...");
+      fetch("/api/tv", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({action: act}) })
+        .then(function(r){return r.json();})
+        .then(function(d){ toast(d.message || d.error || "TV", !d.ok); })
+        .catch(function(){ toast("TV request failed", true); });
+    });
+  });
+
+  /* === LOCAL RAG KNOWLEDGE BASE (BGE-M3 HYBRID) === */
+  var lastRagFoldersJson = "";
+  var ragIndexingActive = false;
+  function renderRagFolders(folders) {
+    var box = $("ragFoldersList");
+    if (!box) return;
+    var sig = JSON.stringify(folders || []);
+    if (sig === lastRagFoldersJson) return;
+    lastRagFoldersJson = sig;
+    box.innerHTML = "";
+    (folders || []).forEach(function(f) {
+      var on = f.enabled !== false;
+      var row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 7px;background:rgba(2,12,22,0.88);border:1px solid " + (on ? "rgba(0,229,255,0.32)" : "rgba(100,120,140,0.22)") + ";border-radius:3px;";
+      var shortPath = f.path.replace(/^C:\\Users\\[^\\]+\\/i, "~\\");
+      var lbl = document.createElement("div");
+      lbl.style.cssText = "flex:1;min-width:0;font-size:10px;color:" + (on ? "#e6f6ff" : "#567089") + ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+      lbl.textContent = shortPath;
+      var tog = document.createElement("button");
+      tog.className = "cctrl-btn";
+      tog.style.cssText = "padding:3px 7px;font-size:7px;border-color:" + (on ? "var(--green)" : "var(--dim)") + ";color:" + (on ? "var(--green)" : "var(--dim)") + ";";
+      tog.textContent = on ? "ON" : "OFF";
+      tog.addEventListener("click", function() {
+        fetch("/api/rag/folders", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({action:"toggle", path:f.path}) })
+          .then(function(r){return r.json();}).then(function(d){
+            if (d.ok) { renderRagFolders(d.folders); pollRagStatus(); toast((on ? "Paused " : "Enabled ") + shortPath); }
+          });
+      });
+      row.appendChild(lbl);
+      row.appendChild(tog);
+      if (!f.default) {
+        var del = document.createElement("button");
+        del.className = "cctrl-btn stop";
+        del.style.cssText = "padding:3px 6px;font-size:7px;";
+        del.textContent = "\u2715";
+        del.addEventListener("click", function() {
+          fetch("/api/rag/folders", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({action:"remove", path:f.path}) })
+            .then(function(r){return r.json();}).then(function(d){
+              if (d.ok) { renderRagFolders(d.folders); pollRagStatus(); toast("Removed folder"); }
+            });
+        });
+        row.appendChild(del);
+      }
+      box.appendChild(row);
+    });
+  }
+
+  function pollRagStatus(force) {
+    if (document.hidden) return;
+    if (!force && !ragIndexingActive && (typeof curPage === "number" && curPage !== 3)) return;
+    fetch("/api/rag/status", { cache: "no-store" }).then(function(r){return r.json();}).then(function(d){
+      if (!d || !d.ok) return;
+      ragIndexingActive = !!d.indexing;
+      if ($("ragStatus")) {
+        $("ragStatus").textContent = d.indexing
+          ? ("INDEXING... (" + d.files + " FILES · " + d.chunks + " CHUNKS)")
+          : (d.files + " FILES · " + d.chunks + " CHUNKS");
+        $("ragStatus").style.color = d.indexing ? "var(--gold)" : (d.chunks > 0 ? "var(--green)" : "var(--c)");
+      }
+      if ($("ragProg")) {
+        $("ragProg").textContent = d.progress || (d.last_sync ? ("Synced " + d.last_sync) : "Ready");
+      }
+      renderRagFolders(d.folders || []);
+    }).catch(function(){});
+  }
+  pollRagStatus(true);
+  setInterval(function(){ pollRagStatus(false); }, 8000);
+
+  if ($("ragAddBtn")) {
+    $("ragAddBtn").addEventListener("click", function() {
+      var p = ($("ragAddIn").value || "").trim();
+      if (!p) { toast("Enter a folder path first", true); return; }
+      fetch("/api/rag/folders", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({action:"add", path:p}) })
+        .then(function(r){return r.json();}).then(function(d){
+          if (!d.ok) { toast(d.error || "Invalid folder", true); return; }
+          $("ragAddIn").value = "";
+          renderRagFolders(d.folders);
+          pollRagStatus();
+          toast(d.message || "Folder added & indexing started!");
+        });
+    });
+  }
+  if ($("ragSyncBtn")) {
+    $("ragSyncBtn").addEventListener("click", function() {
+      hudChirp(780, 1420, 0.05);
+      toast("Syncing RAG Knowledge Base (bge-m3)...");
+      fetch("/api/rag/sync", { method:"POST" }).then(function(r){return r.json();}).then(function(){
+        pollRagStatus();
+      });
+    });
+  }
+
+  /* === CUSTOM STARK MARK-V CYBER-KEYBOARD (INSTANT MULTI-TOUCH, ZERO DOM REBUILD) === */
+  (function initStarkKeyboard() {
+    var kb = $("starkKb"), rowsEl = $("kbRows"), prevTxt = $("kbPreviewTxt"), prevBox = prevTxt.parentNode, lblEl = $("kbLabel");
+    var activeInput = null, shifted = false, symMode = false;
+    var delDelayTimer = null, delRepTimer = null, lastTouchTs = 0, scrollRaf = 0;
+    var alphaKeys = [], goBtns = [], shiftBtn = null, alphaLayer = null, symLayer = null;
+
+    var ALPHA_ROWS = [
+      ["q","w","e","r","t","y","u","i","o","p"],
+      ["a","s","d","f","g","h","j","k","l"],
+      ["SHIFT","z","x","c","v","b","n","m","DEL"],
+      ["SYM","SPACE",".","GO"]
+    ];
+    var SYM_ROWS = [
+      ["1","2","3","4","5","6","7","8","9","0"],
+      ["@","#","_","-","+","(",")","/","*"],
+      ["ABC",":",";","'","\"","!","?",",","DEL"],
+      ["https://","SPACE",".","GO"]
+    ];
+
+    function buildLayer(rows, isAlpha) {
+      var wrap = document.createElement("div");
+      wrap.className = "kb-layer";
+      rows.forEach(function(r) {
+        var rDiv = document.createElement("div");
+        rDiv.className = "kb-row";
+        r.forEach(function(k) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.setAttribute("data-key", k);
+          var cls = "kb-k", txt = k;
+          if (k === "SHIFT") { cls += " fn"; txt = "\u21E7"; shiftBtn = btn; }
+          else if (k === "SYM") { cls += " fn"; txt = "123"; }
+          else if (k === "ABC") { cls += " fn"; txt = "ABC"; }
+          else if (k === "DEL") { cls += " fn"; txt = "\u232B"; }
+          else if (k === "SPACE") { cls += " sp"; txt = "STARK // SPACE"; }
+          else if (k === "GO") { cls += " go"; txt = "GO"; goBtns.push(btn); }
+          else if (k === "https://") { cls += " fn"; txt = "http"; }
+          else if (isAlpha && k.length === 1) { alphaKeys.push({ el: btn, low: k, up: k.toUpperCase() }); }
+          btn.className = cls;
+          btn.textContent = txt;
+          rDiv.appendChild(btn);
+        });
+        wrap.appendChild(rDiv);
+      });
+      return wrap;
+    }
+
+    // Build keyboard DOM once at startup (zero re-creation during typing!)
+    alphaLayer = buildLayer(ALPHA_ROWS, true);
+    symLayer = buildLayer(SYM_ROWS, false);
+    symLayer.style.display = "none";
+    rowsEl.appendChild(alphaLayer);
+    rowsEl.appendChild(symLayer);
+
+    function applyShiftUI() {
+      if (shiftBtn) shiftBtn.classList.toggle("on", shifted);
+      for (var i = 0; i < alphaKeys.length; i++) {
+        var ak = alphaKeys[i];
+        ak.el.textContent = shifted ? ak.up : ak.low;
+      }
+    }
+
+    function applyModeUI() {
+      alphaLayer.style.display = symMode ? "none" : "flex";
+      symLayer.style.display = symMode ? "flex" : "none";
+    }
+
+    function syncPreview() {
+      if (!activeInput) return;
+      var v = activeInput.value || "";
+      prevTxt.textContent = activeInput.type === "password" ? "\u2022".repeat(v.length) : v;
+      if (!scrollRaf) {
+        scrollRaf = requestAnimationFrame(function() {
+          scrollRaf = 0;
+          prevBox.scrollLeft = prevBox.scrollWidth;
+        });
+      }
+    }
+
+    function stopDelRepeat() {
+      if (delDelayTimer) { clearTimeout(delDelayTimer); delDelayTimer = null; }
+      if (delRepTimer) { clearInterval(delRepTimer); delRepTimer = null; }
+    }
+
+    function submitActiveInput() {
+      if (!activeInput) return;
+      var id = activeInput.id;
+      if (hasNative && FridayNative.vibrate) setTimeout(function() { FridayNative.vibrate(10); }, 0);
+      hideKb();
+      if (id === "chatIn") sendText();
+      else if (id === "searchIn") searchFiles();
+      else if (id === "tgToken" || id === "tgChat") $("tgSaveBtn").click();
+    }
+
+    function pressKey(k) {
+      if (!activeInput) return;
+      if (k === "SHIFT") { shifted = !shifted; applyShiftUI(); return; }
+      if (k === "SYM") { symMode = true; applyModeUI(); return; }
+      if (k === "ABC") { symMode = false; applyModeUI(); return; }
+      if (k === "DEL") {
+        var cur = activeInput.value;
+        if (cur.length > 0) {
+          activeInput.value = cur.slice(0, -1);
+          syncPreview();
+        }
+        return;
+      }
+      if (k === "GO") { submitActiveInput(); return; }
+      var ch = (k === "SPACE") ? " " : (shifted && !symMode && k.length === 1 ? k.toUpperCase() : k);
+      activeInput.value += ch;
+      if (shifted && !symMode && k.length === 1) {
+        shifted = false;
+        applyShiftUI();
+      }
+      syncPreview();
+    }
+
+    // Instant multi-touch delegation (supports fast two-thumb overlap with <2ms latency)
+    rowsEl.addEventListener("touchstart", function(e) {
+      lastTouchTs = Date.now();
+      e.preventDefault();
+      e.stopPropagation();
+      var touches = e.changedTouches;
+      for (var i = 0; i < touches.length; i++) {
+        var btn = touches[i].target.closest ? touches[i].target.closest(".kb-k") : touches[i].target;
+        if (!btn) continue;
+        var k = btn.getAttribute("data-key");
+        if (!k) continue;
+        btn.classList.add("pressed");
+        pressKey(k);
+        if (k === "DEL") {
+          stopDelRepeat();
+          delDelayTimer = setTimeout(function() {
+            delRepTimer = setInterval(function() { pressKey("DEL"); }, 55);
+          }, 300);
+        }
+      }
+    }, { passive: false });
+
+    function clearTouches(e) {
+      var touches = e.changedTouches || [];
+      for (var i = 0; i < touches.length; i++) {
+        var btn = touches[i].target.closest ? touches[i].target.closest(".kb-k") : touches[i].target;
+        if (btn) {
+          btn.classList.remove("pressed");
+          if (btn.getAttribute("data-key") === "DEL") stopDelRepeat();
+        }
+      }
+      if (!e.touches || e.touches.length === 0) {
+        stopDelRepeat();
+        var stuck = rowsEl.querySelectorAll(".kb-k.pressed");
+        for (var j = 0; j < stuck.length; j++) stuck[j].classList.remove("pressed");
+      }
+    }
+    rowsEl.addEventListener("touchend", clearTouches, { passive: true });
+    rowsEl.addEventListener("touchcancel", clearTouches, { passive: true });
+
+    // Desktop mouse fallback
+    rowsEl.addEventListener("mousedown", function(e) {
+      if (Date.now() - lastTouchTs < 700) return;
+      var btn = e.target.closest ? e.target.closest(".kb-k") : null;
+      if (!btn) return;
+      e.preventDefault();
+      var k = btn.getAttribute("data-key");
+      if (k) pressKey(k);
+    });
+
+    function openKb(inp) {
+      if (activeInput === inp && kbOpen) return;
+      activeInput = inp;
+      kbOpen = true;
+      lblEl.textContent = (inp.getAttribute("data-kb") || "INPUT") + " //";
+      var goTxt = inp.id === "chatIn" ? "SEND" : "GO";
+      for (var i = 0; i < goBtns.length; i++) goBtns[i].textContent = goTxt;
+      syncPreview();
+      kb.classList.add("show");
+    }
+
+    function hideKb() {
+      stopDelRepeat();
+      kbOpen = false;
+      kb.classList.remove("show");
+      if (activeInput) { try { activeInput.blur(); } catch (e) {} }
+      activeInput = null;
+    }
+    window.hideStarkKeyboard = hideKb;
+
+    document.querySelectorAll("input[data-kb]").forEach(function(inp) {
+      inp.addEventListener("touchstart", function(e) { e.stopPropagation(); openKb(this); }, { passive: true });
+      inp.addEventListener("click", function(e) { e.stopPropagation(); openKb(this); });
+      inp.addEventListener("focus", function() { openKb(this); });
+    });
+
+    function bindMini(id, fn) {
+      var el = $(id);
+      el.addEventListener("touchstart", function(e) { lastTouchTs = Date.now(); e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
+      el.addEventListener("click", function(e) { if (Date.now() - lastTouchTs < 700) return; e.stopPropagation(); fn(); });
+    }
+    bindMini("kbCloseBtn", hideKb);
+    bindMini("kbClearBtn", function() { if (activeInput) { activeInput.value = ""; syncPreview(); } });
+    bindMini("kbPasteBtn", function() {
+      if (!activeInput || !navigator.clipboard || !navigator.clipboard.readText) return;
+      navigator.clipboard.readText().then(function(t) {
+        if (t && activeInput) { activeInput.value += t.trim(); syncPreview(); }
+      }).catch(function(){ toast("Clipboard empty", true); });
+    });
+  })();
+  $("tvDiscBtn").addEventListener("click", function() {
+    toast("Scanning Wi-Fi for Samsung TV...");
+    fetch("/api/tv/discover", { method:"POST" }).then(function(r){return r.json();}).then(function(d){
+      if (d.ok) { toast("Found " + d.name + " (" + d.ip + ")"); pollStatus(); }
+      else toast(d.error || "TV not found", true);
+    });
+  });
+  $("openTsBtn").addEventListener("click", function() { if (hasNative && FridayNative.openTailscale) FridayNative.openTailscale(); });
+  $("openSetBtn").addEventListener("click", function() { if (hasNative && FridayNative.openSettings) FridayNative.openSettings(); });
+})();
+</script>
+</body>
+</html>

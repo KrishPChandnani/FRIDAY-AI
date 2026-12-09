@@ -1,0 +1,16 @@
+{
+  "model": "qwen2.5:3b",
+  "vision_model": "gemma4:latest",
+  "live_vision_model": "qwen2.5vl:3b",
+  "voice": "mcu-tipperary",
+  "voice_rate": "+4%",
+  "whisper_model": "base.en",
+  "telegram_bot_token": "",
+  "telegram_chat_id": "",
+  "max_telegram_mb": 50,
+  "tv_ip": "192.168.1.100",
+  "tv_mac": "AA:BB:CC:DD:EE:FF",
+  "tv_name": "Samsung Smart TV",
+  "search_roots": [],
+  "rag_folders": []
+}
